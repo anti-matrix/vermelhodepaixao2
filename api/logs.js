@@ -1,6 +1,13 @@
-import { list, head } from "@vercel/blob";
+/**
+ * api/logs.js — View all stored logs
+ * Exposed at: GET /api/logs
+ *
+ * ⚠️  Remove or password-protect this in production.
+ */
 
-const BLOB_KEY = "logs.json";
+import { list } from "@vercel/blob";
+
+const BLOB_PREFIX = "logs"; // matches whatever hash Vercel appended
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -9,24 +16,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Try to locate the blob directly by its exact key first
-    let blobUrl = null;
-
-    try {
-      const meta = await head(BLOB_KEY);
-      blobUrl = meta.url;
-    } catch {
-      // head() throws if key doesn't exist — fall back to list()
-      const { blobs } = await list({ prefix: BLOB_KEY });
-      if (!blobs.length) {
-        res.status(200).json({ message: "No logs yet.", logs: [] });
-        return;
-      }
-      blobUrl = blobs[0].url;
+    const { blobs } = await list({ prefix: BLOB_PREFIX });
+    if (!blobs.length) {
+      res.status(200).json({ message: "No logs yet.", logs: [] });
+      return;
     }
 
-    const raw = await fetch(blobUrl, { cache: "no-store" });
-
+    const raw = await fetch(blobs[0].url, { cache: "no-store" });
     if (!raw.ok) {
       res.status(500).json({ error: `Failed to fetch blob: ${raw.status} ${raw.statusText}` });
       return;

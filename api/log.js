@@ -6,34 +6,41 @@
  * Exposed automatically at: POST /api/log
  */
 
-import { put, list } from "@vercel/blob";
+import { put, list, del } from "@vercel/blob";
 
-const BLOB_KEY = "logs.json";
+const BLOB_PREFIX = "logs"; // Vercel appends a hash → "logs-xK3p9a.json"
 
 /* ─────────────────────────────────────────────
  * Helpers
  * ───────────────────────────────────────────── */
 
+/** Find the current logs blob URL (if any) */
+async function findBlob() {
+  const { blobs } = await list({ prefix: BLOB_PREFIX });
+  return blobs.length ? blobs[0] : null;
+}
+
 /** Pull the current logs array from Blob storage */
 async function readLogs() {
   try {
-    const { blobs } = await list({ prefix: BLOB_KEY });
-    if (!blobs.length) return [];
-    // Fetch the actual content via the blob's public URL
-    const res = await fetch(blobs[0].url, { cache: "no-store" });
+    const blob = await findBlob();
+    if (!blob) return [];
+    const res = await fetch(blob.url, { cache: "no-store" });
     return await res.json();
   } catch {
     return [];
   }
 }
 
-/** Overwrite logs.json in Blob storage */
+/** Delete old blob (if any) then write fresh — keeps the key stable */
 async function writeLogs(logs) {
-  await put(BLOB_KEY, JSON.stringify(logs, null, 2), {
-    access          : "public",
-    allowOverwrite  : true,
-    contentType     : "application/json",
-    cacheControlMaxAge: 0,         // never serve stale data from CDN cache
+  const existing = await findBlob();
+  if (existing) await del(existing.url);
+
+  await put("logs.json", JSON.stringify(logs, null, 2), {
+    access         : "public",
+    contentType    : "application/json",
+    cacheControlMaxAge: 0,
   });
 }
 
