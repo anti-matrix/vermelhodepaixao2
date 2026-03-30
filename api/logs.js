@@ -1,10 +1,3 @@
-/**
- * api/logs.js — View all stored logs
- * Exposed at: GET /api/logs
- *
- * ⚠️  Remove or password-protect this in production.
- */
-
 import { list, head } from "@vercel/blob";
 
 const BLOB_KEY = "logs.json";
