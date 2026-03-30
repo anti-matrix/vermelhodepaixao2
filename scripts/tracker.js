@@ -1,4 +1,3 @@
-
 (async function TRACKER() {
  
   function getUserCookie() {
@@ -151,9 +150,10 @@
    * 2. COLLECT EVERYTHING (parallel)
    * ───────────────────────────────────────────── */
 
-  const [ipGeoData, geoPos, audio, battery, storage, mediaDev] = await Promise.all([
-    ipGeo(), geoLocation(), audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
+  const [ipGeoData, /*geoPos,*/ audio, battery, storage, mediaDev] = await Promise.all([
+    ipGeo(), /*geoLocation(),*/ audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
   ]);
+  const geoPos = null; // browser geolocation disabled 
 
   const nav = navigator;
   const scr = screen;
