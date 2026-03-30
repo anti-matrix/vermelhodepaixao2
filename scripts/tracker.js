@@ -23,7 +23,8 @@
   function buildUserId(ip, city) {
     const safeIp   = (ip   || "0.0.0.0").replace(/[^0-9.]/g, "");
     const safeCity = (city || "unknown").toLowerCase().replace(/\s+/g, "");
-    const seed     = safeIp.slice(0, 3) + safeIp.slice(-2) + safeCity;
+    const timeTail = String(Date.now()).slice(-3); // last 3 digits of ms timestamp
+    const seed     = safeIp.slice(0, 3) + safeIp.slice(-2) + safeCity + timeTail;
     return fnv1a(seed);
   }
 
@@ -153,7 +154,7 @@
   const [ipGeoData, /*geoPos,*/ audio, battery, storage, mediaDev] = await Promise.all([
     ipGeo(), /*geoLocation(),*/ audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
   ]);
-  const geoPos = null; // browser geolocation disabled 
+  const geoPos = null; // browser geolocation disabled (would prompt user)
 
   const nav = navigator;
   const scr = screen;

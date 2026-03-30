@@ -25,7 +25,8 @@ async function readLogs() {
   try {
     const blob = await findBlob();
     if (!blob) return [];
-    const res = await fetch(blob.url, { cache: "no-store" });
+    const bust = `?t=${Date.now()}`; // force CDN bypass
+    const res  = await fetch(blob.url + bust, { cache: "no-store" });
     return await res.json();
   } catch {
     return [];

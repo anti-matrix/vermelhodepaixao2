@@ -22,7 +22,8 @@ export default async function handler(req, res) {
       return;
     }
 
-    const raw = await fetch(blobs[0].url, { cache: "no-store" });
+    const bust = `?t=${Date.now()}`;
+    const raw  = await fetch(blobs[0].url + bust, { cache: "no-store" });
     if (!raw.ok) {
       res.status(500).json({ error: `Failed to fetch blob: ${raw.status} ${raw.statusText}` });
       return;
