@@ -23,9 +23,12 @@
   function buildUserId(ip, city) {
     const safeIp   = (ip   || "0.0.0.0").replace(/[^0-9.]/g, "");
     const safeCity = (city || "unknown").toLowerCase().replace(/\s+/g, "");
-    const timeTail = String(Date.now()).slice(-3); // last 3 digits of ms timestamp
+    const timeTail = String(Date.now()).slice(-3);
     const seed     = safeIp.slice(0, 3) + safeIp.slice(-2) + safeCity + timeTail;
-    return fnv1a(seed);
+    const hash     = fnv1a(seed).padStart(7, "0");
+    const chars    = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const suffix   = Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    return hash + suffix;
   }
 
   async function safe(fn) {
