@@ -1,0 +1,279 @@
+
+(async function TRACKER() {
+ 
+  function getUserCookie() {
+    const match = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
+    return match ? match[1] : null;
+  }
+
+  /** Write tracker cookie — 1 year expiry */
+  function setUserCookie(id) {
+    const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+    document.cookie = `trackerId=${id}; expires=${expires}; path=/; SameSite=Lax`;
+  }
+
+  function fnv1a(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = (h * 0x01000193) >>> 0;
+    }
+    return h.toString(36).toUpperCase();
+  }
+
+  function buildUserId(ip, city) {
+    const safeIp   = (ip   || "0.0.0.0").replace(/[^0-9.]/g, "");
+    const safeCity = (city || "unknown").toLowerCase().replace(/\s+/g, "");
+    const seed     = safeIp.slice(0, 3) + safeIp.slice(-2) + safeCity;
+    return fnv1a(seed);
+  }
+
+  async function safe(fn) {
+    try { return await fn(); } catch { return null; }
+  }
+
+  function canvasFingerprint() {
+    try {
+      const c = document.createElement("canvas");
+      c.width = 200; c.height = 50;
+      const ctx = c.getContext("2d");
+      ctx.textBaseline = "top";
+      ctx.font = "14px 'Arial'";
+      ctx.fillStyle = "#f60";
+      ctx.fillRect(125, 1, 62, 20);
+      ctx.fillStyle = "#069";
+      ctx.fillText("tracker🔍", 2, 15);
+      ctx.fillStyle = "rgba(102,204,0,0.7)";
+      ctx.fillText("tracker🔍", 4, 17);
+      return fnv1a(c.toDataURL());
+    } catch { return null; }
+  }
+
+  function webglFingerprint() {
+    try {
+      const c   = document.createElement("canvas");
+      const gl  = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) return null;
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        vendor  : dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)   : gl.getParameter(gl.VENDOR),
+        renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        version : gl.getParameter(gl.VERSION),
+        shading : gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+      };
+    } catch { return null; }
+  }
+
+  async function audioFingerprint() {
+    return safe(async () => {
+      const ctx  = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+      const osc  = ctx.createOscillator();
+      const ana  = ctx.createAnalyser();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(ana); ana.connect(gain); gain.connect(ctx.destination);
+      osc.start(0);
+      await new Promise(r => setTimeout(r, 100));
+      const buf = new Float32Array(ana.frequencyBinCount);
+      ana.getFloatFrequencyData(buf);
+      osc.stop(); await ctx.close();
+      return fnv1a(buf.slice(0, 30).join(","));
+    });
+  }
+
+  function fontProbe() {
+    const test  = "mmmmmmmmmmlli";
+    const base  = "monospace";
+    const fonts = [
+      "Arial","Verdana","Helvetica","Times New Roman","Courier New",
+      "Georgia","Palatino","Garamond","Bookman","Comic Sans MS",
+      "Trebuchet MS","Arial Black","Impact","Lucida Sans Unicode",
+      "Tahoma","Geneva","Lucida Console","Monaco","Courier",
+      "Ubuntu","Roboto","Segoe UI","Calibri","Cambria","Consolas",
+    ];
+    const canvas = document.createElement("canvas");
+    const ctx    = canvas.getContext("2d");
+    ctx.font     = `72px ${base}`;
+    const baseW  = ctx.measureText(test).width;
+    return fonts.filter(f => {
+      ctx.font = `72px '${f}',${base}`;
+      return ctx.measureText(test).width !== baseW;
+    });
+  }
+
+  async function mediaDevices() {
+    return safe(async () => {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      return devs.map(d => ({ kind: d.kind, label: d.label || "(unlabeled)" }));
+    });
+  }
+
+  async function batteryInfo() {
+    return safe(async () => {
+      const b = await navigator.getBattery();
+      return { level: b.level, charging: b.charging, chargingTime: b.chargingTime, dischargingTime: b.dischargingTime };
+    });
+  }
+
+  async function storageInfo() {
+    return safe(async () => {
+      const est = await navigator.storage.estimate();
+      return { quota: est.quota, usage: est.usage };
+    });
+  }
+
+  async function ipGeo() {
+    return safe(async () => {
+      const r = await fetch("https://ipapi.co/json/", { cache: "no-store" });
+      return await r.json();
+    });
+  }
+
+  async function geoLocation() {
+    return safe(() =>
+      new Promise(resolve => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({
+            latitude : pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy : pos.coords.accuracy,
+            altitude : pos.coords.altitude,
+          }),
+          () => resolve(null),
+          { timeout: 5000 }
+        );
+      })
+    );
+  }
+
+  /* ─────────────────────────────────────────────
+   * 2. COLLECT EVERYTHING (parallel)
+   * ───────────────────────────────────────────── */
+
+  const [ipGeoData, geoPos, audio, battery, storage, mediaDev] = await Promise.all([
+    ipGeo(), geoLocation(), audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
+  ]);
+
+  const nav = navigator;
+  const scr = screen;
+  const con = nav.connection || nav.mozConnection || nav.webkitConnection || null;
+
+  const payload = {
+    visitedAt      : new Date().toISOString(),
+    timezone       : Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezoneOffset : new Date().getTimezoneOffset(),
+    localTime      : new Date().toString(),
+    ipGeo          : ipGeoData,
+    browserGeo     : geoPos,
+    browser: {
+      userAgent       : nav.userAgent,
+      appName         : nav.appName,
+      appVersion      : nav.appVersion,
+      vendor          : nav.vendor,
+      product         : nav.product,
+      language        : nav.language,
+      languages       : nav.languages,
+      cookiesEnabled  : nav.cookieEnabled,
+      doNotTrack      : nav.doNotTrack,
+      javaEnabled     : typeof nav.javaEnabled === "function" ? nav.javaEnabled() : false,
+      onLine          : nav.onLine,
+      pdfViewerEnabled: nav.pdfViewerEnabled,
+    },
+    page: {
+      url       : location.href,
+      origin    : location.origin,
+      referrer  : document.referrer || null,
+      title     : document.title,
+      readyState: document.readyState,
+      protocol  : location.protocol,
+      host      : location.host,
+    },
+    screen: {
+      width           : scr.width,
+      height          : scr.height,
+      availWidth      : scr.availWidth,
+      availHeight     : scr.availHeight,
+      colorDepth      : scr.colorDepth,
+      pixelDepth      : scr.pixelDepth,
+      devicePixelRatio: window.devicePixelRatio,
+      orientation     : scr.orientation ? { type: scr.orientation.type, angle: scr.orientation.angle } : null,
+    },
+    viewport: {
+      innerWidth : window.innerWidth,
+      innerHeight: window.innerHeight,
+      outerWidth : window.outerWidth,
+      outerHeight: window.outerHeight,
+      scrollX    : window.scrollX,
+      scrollY    : window.scrollY,
+    },
+    hardware: {
+      platform       : nav.platform,
+      deviceMemoryGB : nav.deviceMemory       || null,
+      cpuCores       : nav.hardwareConcurrency || null,
+      maxTouchPoints : nav.maxTouchPoints,
+      touchSupport   : ("ontouchstart" in window) || navigator.maxTouchPoints > 0,
+    },
+    network: con ? {
+      effectiveType: con.effectiveType,
+      downlinkMbps : con.downlink,
+      rttMs        : con.rtt,
+      saveData     : con.saveData,
+      type         : con.type,
+    } : null,
+    plugins      : Array.from(nav.plugins || []).map(p => ({ name: p.name, filename: p.filename, description: p.description })),
+    storage, battery, mediaDevices: mediaDev,
+    fingerprints: {
+      canvas: canvasFingerprint(),
+      webgl : webglFingerprint(),
+      audio,
+      fonts : fontProbe(),
+    },
+    capabilities: {
+      webWorkers       : typeof Worker !== "undefined",
+      serviceWorkers   : "serviceWorker" in nav,
+      webAssembly      : typeof WebAssembly === "object",
+      webRTC           : !!(window.RTCPeerConnection),
+      indexedDB        : !!window.indexedDB,
+      localStorage     : !!window.localStorage,
+      sessionStorage   : !!window.sessionStorage,
+      notifications    : "Notification" in window,
+      geolocation      : "geolocation" in nav,
+      bluetooth        : "bluetooth" in nav,
+      usb              : "usb" in nav,
+      clipboard        : "clipboard" in nav,
+      pointerEvents    : !!window.PointerEvent,
+      sharedArrayBuffer: typeof SharedArrayBuffer !== "undefined",
+      permissions      : "permissions" in nav,
+    },
+  };
+
+  /* ─────────────────────────────────────────────
+   * 3. USER ID
+   * ───────────────────────────────────────────── */
+
+  // Cookie-first: reuse existing ID across IP changes; mint a new one if absent
+  const cookieId = getUserCookie();
+  if (cookieId) {
+    payload.userId     = cookieId;
+    payload.cookieHit  = true;   // flag: ID came from stored cookie
+  } else {
+    payload.userId     = buildUserId(ipGeoData?.ip, ipGeoData?.city);
+    payload.cookieHit  = false;  // flag: ID freshly computed (first visit)
+    setUserCookie(payload.userId);
+  }
+
+  /* ─────────────────────────────────────────────
+   * 4. SEND  →  /api/log   (Vercel endpoint)
+   * ───────────────────────────────────────────── */
+
+  fetch("/api/log", {                          // ← only change from local version
+    method : "POST",
+    headers: { "Content-Type": "application/json" },
+    body   : JSON.stringify(payload),
+  })
+  .then(r  => r.json())
+  .then(ok => console.log("[tracker] Logged. userId:", payload.userId, ok))
+  .catch(e => console.warn("[tracker] Failed to send log:", e));
+
+})();
