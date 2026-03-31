@@ -75,40 +75,42 @@ export default async function handler(req, res) {
   }
 
   try {
-    const payload = req.body; // Vercel parses JSON body automatically
+    const { user } = req.body;
 
-    if (!payload || typeof payload !== "object") {
-      res.status(400).json({ error: "Invalid payload" });
+    if (!user || typeof user !== "object") {
+      res.status(400).json({ error: "Invalid payload: missing 'user' object" });
       return;
     }
 
     // Stamp server-side metadata the client cannot fake
-    payload.serverSideIp     = clientIp(req);
-    payload.serverReceivedAt = new Date().toISOString();
-    payload.userAgent        = req.headers["user-agent"] || null; // server-confirmed UA
+    user.serverSideIp      = clientIp(req);
+    user.serverReceivedAt  = new Date().toISOString();
+    user.userAgent         = req.headers["user-agent"] || null;
 
     const logs     = await readLogs();
-    const existing = logs.findIndex(e => e.userId === payload.userId);
+    const existing = logs.findIndex(e => e.user?.userId === user.userId);
 
     let visitCount;
     if (existing !== -1) {
-      const prev       = logs[existing];
-      visitCount       = (prev.visitCount || 1) + 1;
-      logs[existing]   = {
-        ...payload,
-        firstSeenAt: prev.firstSeenAt || prev.visitedAt,
-        visitCount,
+      const prev     = logs[existing].user;
+      visitCount     = (prev.visitCount || 1) + 1;
+      logs[existing] = {
+        user: {
+          ...user,
+          firstSeenAt: prev.firstSeenAt || prev.visitedAt,
+          visitCount,
+        }
       };
     } else {
-      payload.firstSeenAt = payload.visitedAt;
-      payload.visitCount  = 1;
-      visitCount          = 1;
-      logs.push(payload);
+      user.firstSeenAt = user.visitedAt;
+      user.visitCount  = 1;
+      visitCount       = 1;
+      logs.push({ user });
     }
 
     await writeLogs(logs);
 
-    res.status(200).json({ status: "ok", userId: payload.userId, visits: visitCount });
+    res.status(200).json({ status: "ok", userId: user.userId, visits: visitCount });
   } catch (err) {
     console.error("[api/log]", err);
     res.status(500).json({ error: err.message });

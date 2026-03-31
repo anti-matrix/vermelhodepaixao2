@@ -163,13 +163,42 @@
   const scr = screen;
   const con = nav.connection || nav.mozConnection || nav.webkitConnection || null;
 
+  // ── Resolve userId first (needed at top level) ──
+  const cookieId = getUserCookie();
+  const userId   = cookieId || buildUserId(ipGeoData?.ip, ipGeoData?.city);
+  const cookieHit = !!cookieId;
+  if (!cookieId) setUserCookie(userId);
+
   const payload = {
-    visitedAt      : new Date().toISOString(),
-    timezone       : Intl.DateTimeFormat().resolvedOptions().timeZone,
-    timezoneOffset : new Date().getTimezoneOffset(),
-    localTime      : new Date().toString(),
-    ipGeo          : ipGeoData,
-    browserGeo     : geoPos,
+    // ── Top-level record metadata ──────────────────
+    userId,
+    cookieHit,
+    visitedAt : new Date().toISOString(),
+
+    // ── Identity & Location ────────────────────────
+    identity: {
+      ip          : ipGeoData?.ip       || null,
+      city        : ipGeoData?.city     || null,
+      region      : ipGeoData?.region   || null,
+      country     : ipGeoData?.country  || null,
+      countryName : ipGeoData?.country_name || null,
+      postal      : ipGeoData?.postal   || null,
+      latitude    : ipGeoData?.latitude || null,
+      longitude   : ipGeoData?.longitude|| null,
+      org         : ipGeoData?.org      || null,
+      asn         : ipGeoData?.asn      || null,
+      timezone    : ipGeoData?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+
+    // ── Time ───────────────────────────────────────
+    time: {
+      utc           : new Date().toISOString(),
+      local         : new Date().toString(),
+      timezone      : Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezoneOffset: new Date().getTimezoneOffset(),
+    },
+
+    // ── Browser ────────────────────────────────────
     browser: {
       userAgent       : nav.userAgent,
       appName         : nav.appName,
@@ -184,6 +213,8 @@
       onLine          : nav.onLine,
       pdfViewerEnabled: nav.pdfViewerEnabled,
     },
+
+    // ── Page ───────────────────────────────────────
     page: {
       url       : location.href,
       origin    : location.origin,
@@ -193,31 +224,40 @@
       protocol  : location.protocol,
       host      : location.host,
     },
-    screen: {
-      width           : scr.width,
-      height          : scr.height,
-      availWidth      : scr.availWidth,
-      availHeight     : scr.availHeight,
-      colorDepth      : scr.colorDepth,
-      pixelDepth      : scr.pixelDepth,
-      devicePixelRatio: window.devicePixelRatio,
-      orientation     : scr.orientation ? { type: scr.orientation.type, angle: scr.orientation.angle } : null,
+
+    // ── Display ────────────────────────────────────
+    display: {
+      screen: {
+        width           : scr.width,
+        height          : scr.height,
+        availWidth      : scr.availWidth,
+        availHeight     : scr.availHeight,
+        colorDepth      : scr.colorDepth,
+        pixelDepth      : scr.pixelDepth,
+        devicePixelRatio: window.devicePixelRatio,
+        orientation     : scr.orientation ? { type: scr.orientation.type, angle: scr.orientation.angle } : null,
+      },
+      viewport: {
+        innerWidth : window.innerWidth,
+        innerHeight: window.innerHeight,
+        outerWidth : window.outerWidth,
+        outerHeight: window.outerHeight,
+        scrollX    : window.scrollX,
+        scrollY    : window.scrollY,
+      },
     },
-    viewport: {
-      innerWidth : window.innerWidth,
-      innerHeight: window.innerHeight,
-      outerWidth : window.outerWidth,
-      outerHeight: window.outerHeight,
-      scrollX    : window.scrollX,
-      scrollY    : window.scrollY,
-    },
+
+    // ── Hardware ───────────────────────────────────
     hardware: {
       platform       : nav.platform,
-      deviceMemoryGB : nav.deviceMemory       || null,
+      deviceMemoryGB : nav.deviceMemory        || null,
       cpuCores       : nav.hardwareConcurrency || null,
       maxTouchPoints : nav.maxTouchPoints,
       touchSupport   : ("ontouchstart" in window) || navigator.maxTouchPoints > 0,
+      battery        : battery,
     },
+
+    // ── Network ────────────────────────────────────
     network: con ? {
       effectiveType: con.effectiveType,
       downlinkMbps : con.downlink,
@@ -225,14 +265,23 @@
       saveData     : con.saveData,
       type         : con.type,
     } : null,
-    plugins      : Array.from(nav.plugins || []).map(p => ({ name: p.name, filename: p.filename, description: p.description })),
-    storage, battery, mediaDevices: mediaDev,
+
+    // ── Software ───────────────────────────────────
+    software: {
+      plugins     : Array.from(nav.plugins || []).map(p => ({ name: p.name, filename: p.filename, description: p.description })),
+      mediaDevices: mediaDev,
+      storage     : storage,
+    },
+
+    // ── Fingerprints ───────────────────────────────
     fingerprints: {
       canvas: canvasFingerprint(),
       webgl : webglFingerprint(),
       audio,
       fonts : fontProbe(),
     },
+
+    // ── Capabilities ───────────────────────────────
     capabilities: {
       webWorkers       : typeof Worker !== "undefined",
       serviceWorkers   : "serviceWorker" in nav,
@@ -253,28 +302,13 @@
   };
 
   /* ─────────────────────────────────────────────
-   * 3. USER ID
-   * ───────────────────────────────────────────── */
-
-  // Cookie-first: reuse existing ID across IP changes; mint a new one if absent
-  const cookieId = getUserCookie();
-  if (cookieId) {
-    payload.userId     = cookieId;
-    payload.cookieHit  = true;   // flag: ID came from stored cookie
-  } else {
-    payload.userId     = buildUserId(ipGeoData?.ip, ipGeoData?.city);
-    payload.cookieHit  = false;  // flag: ID freshly computed (first visit)
-    setUserCookie(payload.userId);
-  }
-
-  /* ─────────────────────────────────────────────
    * 4. SEND  →  /api/log   (Vercel endpoint)
    * ───────────────────────────────────────────── */
 
-  fetch("/api/log", {                          // ← only change from local version
+  fetch("/api/log", {
     method : "POST",
     headers: { "Content-Type": "application/json" },
-    body   : JSON.stringify(payload),
+    body   : JSON.stringify({ user: payload }),
   })
   .then(r  => r.json())
   .then(ok => console.log("[tracker] Logged. userId:", payload.userId, ok))
