@@ -30,7 +30,57 @@ export default async function handler(req, res) {
     }
 
     const logs = await raw.json();
-    res.status(200).json(logs);
+
+    const { userId, field, value, name, flat, keys } = req.query;
+
+    let result = logs;
+
+    if (userId)
+      result = result.filter(e => e.user?.userId === userId);
+
+    if (name) {
+      const q = name.toLowerCase();
+      result = result.filter(e => {
+        const u = e.user || {};
+        return [
+          u.userId,
+          u.identity?.city,
+          u.identity?.countryName,
+          u.identity?.org,
+          u.identity?.region,
+        ].some(v => v && String(v).toLowerCase().includes(q));
+      });
+    }
+
+    if (field && value)
+      result = result.filter(e => {
+        const parts = field.split(".");
+        const got   = parts.reduce((o, k) => o?.[k], e.user);
+        return String(got).toLowerCase() === value.toLowerCase();
+      });
+
+    // ?keys=true → return all unique dot-notation field names across all user objects
+    if (keys === "true") {
+      function collectKeys(obj, prefix = "") {
+        return Object.entries(obj || {}).flatMap(([k, v]) => {
+          const path = prefix ? `${prefix}.${k}` : k;
+          return v && typeof v === "object" && !Array.isArray(v)
+            ? collectKeys(v, path)
+            : [path];
+        });
+      }
+      const allKeys = [...new Set(result.flatMap(e => collectKeys(e.user)))].sort();
+      res.status(200).json(allKeys);
+      return;
+    }
+
+    // ?flat=true → unwrap { user: {...} } envelope, return plain user objects
+    if (flat === "true") {
+      res.status(200).json(result.map(e => e.user));
+      return;
+    }
+
+    res.status(200).json(result);
 
   } catch (err) {
     // Surface the actual error so you can diagnose from the browser
