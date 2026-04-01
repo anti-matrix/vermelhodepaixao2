@@ -5,6 +5,12 @@ const ErrorMsgs = {
     search_noresult: 'Sua pesquisa não trouxe resultados.',
     error404: 'Artigo não encontrado. O link pode estar incorreto ou o artigo foi removido.'
 };
+const quemSomos = {
+    title: 'Vermelho de Paixão X - Arquivo e IA',
+    content: 'O Vermelho de Paixão é, de primeira maneira, uma homenagem ao saudoso blog <a href="vermelhodepaixao.com.br">""Vermelho de Paixão"</a>. Ficamos muito tristes com a notícia da descontinuação do Blog. <br>Essa pequena aplicação é a nossa maneira de manter vivo o legado desse maravilhoso site que fez tão grande parte da história americana. <br> A.F.C O.H.S',
+    author: 'Equipe VdPX'
+};
+
 
 // Get ID from URL
 const params = new URLSearchParams(query_string);
