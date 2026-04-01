@@ -292,6 +292,44 @@ function showError(message) {
 
 // Load content when DOM is ready
 document.addEventListener('DOMContentLoaded', function() {
+
+    // ── quemsomos.html: render static card from quemSomos const ──
+    if (window.location.pathname.includes('quemsomos')) {
+        var divmain = document.getElementById("_artigos");
+        divmain.innerHTML = '';
+
+        var divcards = document.createElement("div");
+        divcards.setAttribute("class", card_attr.join(' '));
+
+        var cardheader = document.createElement("div");
+        cardheader.setAttribute("class", "card-header");
+
+        var h1title = document.createElement("h1");
+        h1title.setAttribute("class", "card-title h3 mb-0");
+        h1title.textContent = quemSomos.title;
+
+        var divcontent = document.createElement("div");
+        divcontent.setAttribute("class", "card-body");
+        divcontent.innerHTML = quemSomos.content;
+
+        var cardfooter = document.createElement("footer");
+        cardfooter.setAttribute("class", "card-footer text-muted bg-light text-end");
+
+        var spanauthor = document.createElement("span");
+        spanauthor.textContent = "Por: " + quemSomos.author;
+
+        addElement(cardheader, h1title);
+        addElement(cardfooter, spanauthor);
+        addElement(divcards, cardheader);
+        addElement(divcards, divcontent);
+        addElement(divcards, cardfooter);
+        addElement(divmain, divcards);
+
+        document.title = quemSomos.title + " - Vermelho de Paixão Archive";
+        return;
+    }
+
+    // ── page.html: normal article loading ────────────────────────
     console.log('Carregando artigo com ID:', idValueUrl);
     
     if (typeof x !== 'undefined' && Array.isArray(x)) {
