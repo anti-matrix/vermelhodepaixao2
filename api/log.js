@@ -1,7 +1,7 @@
 import { Redis } from "@upstash/redis";
 const kv = new Redis({
-  url  : process.env.UPSTASH_REDIS_REST_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  url  : process.env.logs_KV_REST_API_URL,
+  token: process.env.logs_KV_REST_API_TOKEN,
 });
 
 export default async function handler(req, res) {
