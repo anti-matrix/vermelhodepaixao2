@@ -1,12 +1,8 @@
-/**
- * api/logs.js — View all stored logs
- * Exposed at: GET /api/logs
- *
- * Now reads from users/ prefix (one blob per user).
- * ⚠️  Remove or password-protect this in production.
- */
-
-import { list } from "@vercel/blob";
+import { Redis } from "@upstash/redis";
+const kv = new Redis({
+  url  : process.env.logs_KV_REST_API_URL,
+  token: process.env.logs_KV_REST_API_TOKEN,
+});
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -15,30 +11,17 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Paginate through all user blobs
-    const allBlobs = [];
-    let cursor;
-    do {
-      const page = await list({ prefix: "users/", limit: 100, cursor });
-      allBlobs.push(...page.blobs);
-      cursor = page.cursor;
-    } while (cursor);
+    // Get all userIds from the set
+    const userIds = await kv.smembers("userIds");
 
-    if (!allBlobs.length) {
+    if (!userIds || !userIds.length) {
       res.status(200).json({ message: "No logs yet.", logs: [] });
       return;
     }
 
-    // Fetch all user blobs in parallel
+    // Fetch all users in parallel
     const users = await Promise.all(
-      allBlobs.map(async blob => {
-        try {
-          const r = await fetch(blob.url + `?t=${Date.now()}`, { cache: "no-store" });
-          return await r.json();
-        } catch {
-          return null;
-        }
-      })
+      userIds.map(id => kv.get(`user:${id}`))
     );
 
     const logs = users.filter(Boolean).map(u => ({ user: u }));
