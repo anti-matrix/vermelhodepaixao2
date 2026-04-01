@@ -114,7 +114,7 @@ function createPostView(artigo) {
     divauthor.setAttribute("class", "text-end");
     var spanauthor = document.createElement("span");
     spanauthor.setAttribute("id", "author_");
-    var contentauthor = document.createTextNode("Por: " + artigo.author);
+    var contentauthor = document.createTextNode(artigo.author);
     
     // Set page title
     document.title = artigo.titulo + " - Vermelho de Paixão Archive";
@@ -316,7 +316,7 @@ document.addEventListener('DOMContentLoaded', function() {
         cardfooter.setAttribute("class", "card-footer text-muted bg-light text-end");
 
         var spanauthor = document.createElement("span");
-        spanauthor.textContent = "Por: " + quemSomos.author;
+        spanauthor.textContent = quemSomos.author;
 
         addElement(cardheader, h1title);
         addElement(cardfooter, spanauthor);
@@ -325,7 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
         addElement(divcards, cardfooter);
         addElement(divmain, divcards);
 
-        document.title = quemSomos.title + " - Vermelho de Paixão Archive";
+        document.title = quemSomos.title + " - Vermelho de Paixão X";
         initializeDisqus('quemsomos');
         return;
     }
