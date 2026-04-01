@@ -1,0 +1,2415 @@
+[
+  {
+    "user": {
+      "userId": "19E924K1HP",
+      "cookieHit": true,
+      "visitedAt": "2026-04-01T02:34:33.125Z",
+      "identity": {
+        "ip": "2a02:6ea0:d802:5520::12",
+        "city": "Seattle",
+        "region": "Washington",
+        "country": "US",
+        "countryName": "United States",
+        "postal": "98101",
+        "latitude": 47.60621,
+        "longitude": -122.33207,
+        "org": "Datacamp Limited",
+        "asn": "AS60068",
+        "timezone": "America/Los_Angeles"
+      },
+      "time": {
+        "utc": "2026-04-01T02:34:33.125Z",
+        "local": "Tue Mar 31 2026 23:34:33 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Sao_Paulo",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/quemsomos.html",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": "https://t.co/",
+        "title": "Vermelho de Paixão X - Arquivo e IA - Vermelho de Paixão Archive",
+        "readyState": "interactive",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 1680,
+          "height": 1050,
+          "availWidth": 1680,
+          "availHeight": 1050,
+          "colorDepth": 32,
+          "pixelDepth": 32,
+          "devicePixelRatio": 1.25,
+          "orientation": {
+            "type": "landscape-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1536,
+          "innerHeight": 743,
+          "outerWidth": 1544,
+          "outerHeight": 747,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Win32",
+        "deviceMemoryGB": 1,
+        "cpuCores": 2,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": null,
+      "software": {
+        "plugins": [
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Online PDF and PS extension",
+            "filename": "7dt157laNtWyhQIMl5k5kxBAAAIjRv2E",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "GHLs15F",
+            "filename": "m6laNtWyZrVpzZr",
+            "description": "HLs9euAfXyhQQnTRQvAfXyZz4cWToct"
+          },
+          {
+            "name": "7KNOPm6d",
+            "filename": "uAn6dt1Do78mbseP",
+            "description": "s57lSw3bNl5cWTw3bVSRQnTJjZUxgvXL"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 2147483648,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "QMO7KK",
+        "webgl": {
+          "vendor": "Google Inc. (AMD)",
+          "renderer": "ANGLE (AMD, Radeon RX550/550 Series (0x0000699F) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Lucida Console",
+          "Courier",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "149.22.88.137",
+      "serverReceivedAt": "2026-04-01T02:34:30.799Z",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+      "firstSeenAt": "2026-03-31T17:30:59.087Z",
+      "visitCount": 11
+    }
+  },
+  {
+    "user": {
+      "userId": "03Z7MQCWgj",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T17:52:21.728Z",
+      "identity": {
+        "ip": "2804:29b8:50d9:856b:36f5:39ed:93f9:139c",
+        "city": "Natal",
+        "region": "Rio Grande do Norte",
+        "country": "BR",
+        "countryName": "Brazil",
+        "postal": "59000",
+        "latitude": -5.8111,
+        "longitude": -35.2235,
+        "org": "BRISANET SERVICOS DE TELECOMUNICACOES S.A",
+        "asn": "AS28126",
+        "timezone": "America/Fortaleza"
+      },
+      "time": {
+        "utc": "2026-03-31T17:52:21.728Z",
+        "local": "Tue Mar 31 2026 14:52:21 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Sao_Paulo",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/index.html",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 1680,
+          "height": 1050,
+          "availWidth": 1680,
+          "availHeight": 1050,
+          "colorDepth": 32,
+          "pixelDepth": 32,
+          "devicePixelRatio": 1.25,
+          "orientation": {
+            "type": "landscape-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1536,
+          "innerHeight": 743,
+          "outerWidth": 1536,
+          "outerHeight": 750,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Win32",
+        "deviceMemoryGB": 1,
+        "cpuCores": 3,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": null,
+      "software": {
+        "plugins": [
+          {
+            "name": "JavaScript PDF plug-in",
+            "filename": "LNGqVpzZrVxYUxg368mTRIMl5cWLFh3E",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "nbsWq0iZ",
+            "filename": "JjZUpzZrdOm6dt9m",
+            "description": "GiwgvXLNGi47lSoUSJr0iZMOHDBn6d1i"
+          },
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "AfPPuXT",
+            "filename": "yCBn6dt157d1a0D",
+            "description": "26GLkaNlx3bVSRQnTJr8Hiwg368e2bV"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 2147483648,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "AS9AM4",
+        "webgl": {
+          "vendor": "Google Inc. (AMD)",
+          "renderer": "ANGLE (AMD, Radeon RX550/550 Series (0x0000699F) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Lucida Console",
+          "Courier",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "187.19.255.80",
+      "serverReceivedAt": "2026-03-31T17:52:20.720Z",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+      "firstSeenAt": "2026-03-31T17:52:21.728Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1F66BFC7V5",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T20:17:49.655Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "America/Fortaleza"
+      },
+      "time": {
+        "utc": "2026-03-31T20:17:49.677Z",
+        "local": "Tue Mar 31 2026 17:17:49 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Fortaleza",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3.1 Mobile/15E148 Safari/604.1",
+        "appName": "Netscape",
+        "appVersion": "5.0 (iPhone; CPU iPhone OS 18_3_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3.1 Mobile/15E148 Safari/604.1",
+        "vendor": "Apple Computer, Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR"
+        ],
+        "cookiesEnabled": true,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 414,
+          "height": 896,
+          "availWidth": 414,
+          "availHeight": 896,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 2,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 414,
+          "innerHeight": 714,
+          "outerWidth": 414,
+          "outerHeight": 896,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "iPhone",
+        "deviceMemoryGB": null,
+        "cpuCores": 4,
+        "maxTouchPoints": 5,
+        "touchSupport": true,
+        "battery": null
+      },
+      "network": null,
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 41231686042,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "193O124",
+        "webgl": {
+          "vendor": "Apple Inc.",
+          "renderer": "Apple GPU",
+          "version": "WebGL 1.0",
+          "shading": "WebGL GLSL ES 1.0 (1.0)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Georgia",
+          "Palatino",
+          "Trebuchet MS",
+          "Impact"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": false,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": false,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "187.19.163.246",
+      "serverReceivedAt": "2026-03-31T20:17:50.474Z",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3.1 Mobile/15E148 Safari/604.1",
+      "firstSeenAt": "2026-03-31T20:17:49.655Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1313NNWNEU",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T20:24:47.191Z",
+      "identity": {
+        "ip": "2804:29b8:50d9:856b:36f5:39ed:93f9:139c",
+        "city": "Natal",
+        "region": "Rio Grande do Norte",
+        "country": "BR",
+        "countryName": "Brazil",
+        "postal": "59000",
+        "latitude": -5.8111,
+        "longitude": -35.2235,
+        "org": "BRISANET SERVICOS DE TELECOMUNICACOES S.A",
+        "asn": "AS28126",
+        "timezone": "America/Fortaleza"
+      },
+      "time": {
+        "utc": "2026-03-31T20:24:47.191Z",
+        "local": "Tue Mar 31 2026 17:24:47 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Sao_Paulo",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/index.html",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 1280,
+          "height": 800,
+          "availWidth": 1280,
+          "availHeight": 800,
+          "colorDepth": 32,
+          "pixelDepth": 32,
+          "devicePixelRatio": 1.25,
+          "orientation": {
+            "type": "landscape-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 762,
+          "innerHeight": 743,
+          "outerWidth": 762,
+          "outerHeight": 750,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Win32",
+        "deviceMemoryGB": 1,
+        "cpuCores": 3,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": null,
+      "software": {
+        "plugins": [
+          {
+            "name": "JavaScript PDF plug-in",
+            "filename": "LNGqVpzZrVxYUxg368mTRIMl5cWLFh3E",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "nbsWq0iZ",
+            "filename": "JjZUpzZrdOm6dt9m",
+            "description": "GiwgvXLNGi47lSoUSJr0iZMOHDBn6d1i"
+          },
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "AfPPuXT",
+            "filename": "yCBn6dt157d1a0D",
+            "description": "26GLkaNlx3bVSRQnTJr8Hiwg368e2bV"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 2147483648,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "AS9AM4",
+        "webgl": {
+          "vendor": "Google Inc. (AMD)",
+          "renderer": "ANGLE (AMD, Radeon RX550/550 Series (0x0000699F) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Lucida Console",
+          "Courier",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "187.19.255.80",
+      "serverReceivedAt": "2026-03-31T20:24:45.455Z",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+      "firstSeenAt": "2026-03-31T20:24:47.191Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1S1NKZWhjD",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T20:32:02.530Z",
+      "identity": {
+        "ip": "2a02:6ea0:e20d:5488::12",
+        "city": "Ashburn",
+        "region": "Virginia",
+        "country": "US",
+        "countryName": "United States",
+        "postal": "20147",
+        "latitude": 39.04372,
+        "longitude": -77.48749,
+        "org": "Datacamp Limited",
+        "asn": "AS60068",
+        "timezone": "America/New_York"
+      },
+      "time": {
+        "utc": "2026-03-31T20:32:02.530Z",
+        "local": "Tue Mar 31 2026 17:32:02 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Sao_Paulo",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR",
+          "de-DE",
+          "de",
+          "en-US",
+          "pt",
+          "en"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": false
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/index.html",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": "https://vermelhodepaixaox.vercel.app/xpage.html?id=46812",
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "complete",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 384,
+          "height": 832,
+          "availWidth": 384,
+          "availHeight": 832,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 2.8125,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 384,
+          "innerHeight": 732,
+          "outerWidth": 384,
+          "outerHeight": 832,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux armv81",
+        "deviceMemoryGB": 4,
+        "cpuCores": 8,
+        "maxTouchPoints": 5,
+        "touchSupport": true,
+        "battery": {
+          "level": 0.26,
+          "charging": false,
+          "chargingTime": null,
+          "dischargingTime": 897270
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 4.85,
+        "rttMs": 150,
+        "saveData": false,
+        "type": "wifi"
+      },
+      "software": {
+        "plugins": [],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 10737418240,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "XB927C",
+        "webgl": {
+          "vendor": "ARM",
+          "renderer": "Mali-G57 MC2",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Palatino",
+          "Tahoma",
+          "Courier"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "149.88.18.236",
+      "serverReceivedAt": "2026-03-31T20:32:03.630Z",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
+      "firstSeenAt": "2026-03-31T20:32:02.530Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1IZSCYCmKs",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T21:45:13.006Z",
+      "identity": {
+        "ip": "2804:389:4052:efea:6d9a:61c:b8e2:253",
+        "city": "Natal",
+        "region": "Rio Grande do Norte",
+        "country": "BR",
+        "countryName": "Brazil",
+        "postal": "59000",
+        "latitude": -5.8111,
+        "longitude": -35.2235,
+        "org": "Claro SA",
+        "asn": "AS22085",
+        "timezone": "America/Fortaleza"
+      },
+      "time": {
+        "utc": "2026-03-31T21:45:13.006Z",
+        "local": "Tue Mar 31 2026 18:45:13 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Sao_Paulo",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR",
+          "pt",
+          "en-US",
+          "en"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": false
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": "https://t.co/",
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 360,
+          "height": 780,
+          "availWidth": 360,
+          "availHeight": 780,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 3,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 360,
+          "innerHeight": 653,
+          "outerWidth": 360,
+          "outerHeight": 654,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux armv81",
+        "deviceMemoryGB": 8,
+        "cpuCores": 8,
+        "maxTouchPoints": 5,
+        "touchSupport": true,
+        "battery": {
+          "level": 0.3,
+          "charging": false,
+          "chargingTime": null,
+          "dischargingTime": 2665
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 9.6,
+        "rttMs": 0,
+        "saveData": false,
+        "type": "cellular"
+      },
+      "software": {
+        "plugins": [],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 141259544985,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "1P9Q0HJ",
+        "webgl": {
+          "vendor": "Qualcomm",
+          "renderer": "Adreno (TM) 830",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Palatino",
+          "Tahoma",
+          "Courier"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "191.58.90.80",
+      "serverReceivedAt": "2026-03-31T21:45:14.462Z",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36",
+      "firstSeenAt": "2026-03-31T21:45:13.006Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1YM0SOG48g",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T22:23:39.178Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "America/Fortaleza"
+      },
+      "time": {
+        "utc": "2026-03-31T22:23:39.218Z",
+        "local": "Tue Mar 31 2026 19:23:39 GMT-0300 (Horário Padrão de Brasília)",
+        "timezone": "America/Fortaleza",
+        "timezoneOffset": 180
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "pt-BR",
+        "languages": [
+          "pt-BR",
+          "pt",
+          "en-US",
+          "en"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": false
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": "https://t.co/LzWyLZcdvx",
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 393,
+          "height": 873,
+          "availWidth": 393,
+          "availHeight": 873,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 2.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 392,
+          "innerHeight": 735,
+          "outerWidth": 393,
+          "outerHeight": 736,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux armv81",
+        "deviceMemoryGB": 4,
+        "cpuCores": 8,
+        "maxTouchPoints": 5,
+        "touchSupport": true,
+        "battery": {
+          "level": 0.37,
+          "charging": false,
+          "chargingTime": null,
+          "dischargingTime": 3494
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 100,
+        "saveData": false,
+        "type": "wifi"
+      },
+      "software": {
+        "plugins": [],
+        "mediaDevices": [
+          {
+            "kind": "audioinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "videoinput",
+            "label": "(unlabeled)"
+          },
+          {
+            "kind": "audiooutput",
+            "label": "(unlabeled)"
+          }
+        ],
+        "storage": {
+          "quota": 69778518834,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "1LRRAZA",
+        "webgl": {
+          "vendor": "ARM",
+          "renderer": "Mali-G76",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Courier New",
+          "Georgia",
+          "Palatino",
+          "Tahoma",
+          "Courier"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": true,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "187.19.156.56",
+      "serverReceivedAt": "2026-03-31T22:23:40.805Z",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+      "firstSeenAt": "2026-03-31T22:23:39.178Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "14XIZK4KUP",
+      "cookieHit": false,
+      "visitedAt": "2026-03-31T23:27:15.124Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "UTC"
+      },
+      "time": {
+        "utc": "2026-03-31T23:27:15.142Z",
+        "local": "Tue Mar 31 2026 23:27:15 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "vercel-screenshot/1.0",
+        "appName": "Netscape",
+        "appVersion": "1.0",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vdpx-bex71i08o-anti-matrixs-projects.vercel.app/",
+        "origin": "https://vdpx-bex71i08o-anti-matrixs-projects.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vdpx-bex71i08o-anti-matrixs-projects.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 0.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "outerWidth": 780,
+          "outerHeight": 580,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux x86_64",
+        "deviceMemoryGB": 8,
+        "cpuCores": 8,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 3221225472,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "I97BJG",
+        "webgl": {
+          "vendor": "Google Inc. (Google)",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "UONDRU",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Georgia",
+          "Palatino",
+          "Garamond",
+          "Bookman",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Geneva",
+          "Lucida Console",
+          "Monaco",
+          "Ubuntu",
+          "Roboto",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": false,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": true,
+        "permissions": true
+      },
+      "serverSideIp": "137.184.117.190",
+      "serverReceivedAt": "2026-03-31T23:27:15.421Z",
+      "userAgent": "vercel-screenshot/1.0",
+      "firstSeenAt": "2026-03-31T23:27:15.124Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "0I9LMTKUtX",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T01:01:30.550Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "UTC"
+      },
+      "time": {
+        "utc": "2026-04-01T01:01:30.567Z",
+        "local": "Wed Apr 01 2026 01:01:30 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "vercel-screenshot/1.0",
+        "appName": "Netscape",
+        "appVersion": "1.0",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vdpx-hm09u6nug-anti-matrixs-projects.vercel.app/",
+        "origin": "https://vdpx-hm09u6nug-anti-matrixs-projects.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vdpx-hm09u6nug-anti-matrixs-projects.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 0.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "outerWidth": 780,
+          "outerHeight": 580,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux x86_64",
+        "deviceMemoryGB": 8,
+        "cpuCores": 8,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 3221225472,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "I97BJG",
+        "webgl": {
+          "vendor": "Google Inc. (Google)",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "UONDRU",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Georgia",
+          "Palatino",
+          "Garamond",
+          "Bookman",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Geneva",
+          "Lucida Console",
+          "Monaco",
+          "Ubuntu",
+          "Roboto",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": false,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": true,
+        "permissions": true
+      },
+      "serverSideIp": "147.182.199.40",
+      "serverReceivedAt": "2026-04-01T01:01:30.682Z",
+      "userAgent": "vercel-screenshot/1.0",
+      "firstSeenAt": "2026-04-01T01:01:30.550Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "0319THKC9d",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T01:06:25.763Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "UTC"
+      },
+      "time": {
+        "utc": "2026-04-01T01:06:25.780Z",
+        "local": "Wed Apr 01 2026 01:06:25 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "vercel-screenshot/1.0",
+        "appName": "Netscape",
+        "appVersion": "1.0",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vdpx-2beq3h3s2-anti-matrixs-projects.vercel.app/",
+        "origin": "https://vdpx-2beq3h3s2-anti-matrixs-projects.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "complete",
+        "protocol": "https:",
+        "host": "vdpx-2beq3h3s2-anti-matrixs-projects.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 0.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "outerWidth": 780,
+          "outerHeight": 580,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux x86_64",
+        "deviceMemoryGB": 8,
+        "cpuCores": 8,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 4294967296,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "I97BJG",
+        "webgl": {
+          "vendor": "Google Inc. (Google)",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "UONDRU",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Georgia",
+          "Palatino",
+          "Garamond",
+          "Bookman",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Geneva",
+          "Lucida Console",
+          "Monaco",
+          "Ubuntu",
+          "Roboto",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": false,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": true,
+        "permissions": true
+      },
+      "serverSideIp": "134.199.239.11",
+      "serverReceivedAt": "2026-04-01T01:06:26.407Z",
+      "userAgent": "vercel-screenshot/1.0",
+      "firstSeenAt": "2026-04-01T01:06:25.763Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "0YAV718SjM",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T01:08:33.725Z",
+      "identity": {
+        "ip": "54.183.14.120",
+        "city": "Santa Clara",
+        "region": "California",
+        "country": "US",
+        "countryName": "United States",
+        "postal": "95054",
+        "latitude": 37.3924,
+        "longitude": -121.9623,
+        "org": "Amazon.com, Inc.",
+        "asn": "AS16509",
+        "timezone": "America/Los_Angeles"
+      },
+      "time": {
+        "utc": "2026-04-01T01:08:33.725Z",
+        "local": "Wed Apr 01 2026 01:08:33 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": false
+      },
+      "page": {
+        "url": "https://vdpx-7j4o4foe3-anti-matrixs-projects.vercel.app/",
+        "origin": "https://vdpx-7j4o4foe3-anti-matrixs-projects.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vdpx-7j4o4foe3-anti-matrixs-projects.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 0.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "outerWidth": 800,
+          "outerHeight": 600,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux x86_64",
+        "deviceMemoryGB": 4,
+        "cpuCores": 3,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 6453072690,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "1TPEJZ4",
+        "webgl": {
+          "vendor": "Google Inc. (Google)",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "1UA66MC",
+        "fonts": []
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "54.183.14.120",
+      "serverReceivedAt": "2026-04-01T01:08:34.360Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.7390.0 Safari/537.36",
+      "firstSeenAt": "2026-04-01T01:08:33.725Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "0EJJMD48Z5",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T01:40:13.646Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "UTC"
+      },
+      "time": {
+        "utc": "2026-04-01T01:40:13.658Z",
+        "local": "Wed Apr 01 2026 01:40:13 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+        "vendor": "Apple Computer, Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/quemsomos.html",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão X - Arquivo e IA - Vermelho de Paixão Archive",
+        "readyState": "interactive",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 1920,
+          "height": 1080,
+          "availWidth": 1920,
+          "availHeight": 1080,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 1,
+          "orientation": null
+        },
+        "viewport": {
+          "innerWidth": 1920,
+          "innerHeight": 1080,
+          "outerWidth": 1920,
+          "outerHeight": 1080,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "MacIntel",
+        "deviceMemoryGB": null,
+        "cpuCores": 8,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": null
+      },
+      "network": null,
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": null
+      },
+      "fingerprints": {
+        "canvas": "E28KN0",
+        "webgl": {
+          "vendor": "Apple Inc.",
+          "renderer": "Apple GPU",
+          "version": "WebGL 1.0",
+          "shading": "WebGL GLSL ES 1.0 (1.0)"
+        },
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Helvetica",
+          "Times New Roman"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": false,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": false,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "17.246.19.163",
+      "serverReceivedAt": "2026-04-01T01:40:14.461Z",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)",
+      "firstSeenAt": "2026-04-01T01:40:13.646Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "04ZDCCCFZj",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T02:35:01.700Z",
+      "identity": {
+        "ip": null,
+        "city": null,
+        "region": null,
+        "country": null,
+        "countryName": null,
+        "postal": null,
+        "latitude": null,
+        "longitude": null,
+        "org": null,
+        "asn": null,
+        "timezone": "UTC"
+      },
+      "time": {
+        "utc": "2026-04-01T02:35:01.713Z",
+        "local": "Wed Apr 01 2026 02:35:01 GMT+0000 (Coordinated Universal Time)",
+        "timezone": "UTC",
+        "timezoneOffset": 0
+      },
+      "browser": {
+        "userAgent": "vercel-screenshot/1.0",
+        "appName": "Netscape",
+        "appVersion": "1.0",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vdpx-nsfms6m08-anti-matrixs-projects.vercel.app/",
+        "origin": "https://vdpx-nsfms6m08-anti-matrixs-projects.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "complete",
+        "protocol": "https:",
+        "host": "vdpx-nsfms6m08-anti-matrixs-projects.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 800,
+          "height": 600,
+          "availWidth": 800,
+          "availHeight": 600,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 0.75,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "outerWidth": 780,
+          "outerHeight": 580,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux x86_64",
+        "deviceMemoryGB": 8,
+        "cpuCores": 8,
+        "maxTouchPoints": 0,
+        "touchSupport": false,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 10,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 3221225472,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "I97BJG",
+        "webgl": {
+          "vendor": "Google Inc. (Google)",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "shading": "WebGL GLSL ES 1.0 (OpenGL ES GLSL ES 1.0 Chromium)"
+        },
+        "audio": "367X0R",
+        "fonts": [
+          "Arial",
+          "Verdana",
+          "Helvetica",
+          "Times New Roman",
+          "Georgia",
+          "Palatino",
+          "Garamond",
+          "Bookman",
+          "Comic Sans MS",
+          "Trebuchet MS",
+          "Arial Black",
+          "Impact",
+          "Lucida Sans Unicode",
+          "Tahoma",
+          "Geneva",
+          "Lucida Console",
+          "Monaco",
+          "Ubuntu",
+          "Roboto",
+          "Segoe UI",
+          "Calibri",
+          "Cambria"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": false,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": true,
+        "permissions": true
+      },
+      "serverSideIp": "147.182.199.40",
+      "serverReceivedAt": "2026-04-01T02:35:01.815Z",
+      "userAgent": "vercel-screenshot/1.0",
+      "firstSeenAt": "2026-04-01T02:35:01.700Z",
+      "visitCount": 1
+    }
+  },
+  {
+    "user": {
+      "userId": "1SU6PISHTM",
+      "cookieHit": false,
+      "visitedAt": "2026-04-01T07:12:33.659Z",
+      "identity": {
+        "ip": "52.33.100.230",
+        "city": "Boardman",
+        "region": "Oregon",
+        "country": "US",
+        "countryName": "United States",
+        "postal": "97818",
+        "latitude": 45.8272,
+        "longitude": -119.7206,
+        "org": "Amazon.com, Inc.",
+        "asn": "AS16509",
+        "timezone": "America/Los_Angeles"
+      },
+      "time": {
+        "utc": "2026-04-01T07:12:33.659Z",
+        "local": "Wed Apr 01 2026 00:12:33 GMT-0700 (Pacific Daylight Time)",
+        "timezone": "America/Los_Angeles",
+        "timezoneOffset": 420
+      },
+      "browser": {
+        "userAgent": "Mozilla/5.0 (Linux; Android 8.0.0; SM-G965U Build/R16NW) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.7680.164 Mobile Safari/537.36",
+        "appName": "Netscape",
+        "appVersion": "5.0 (Linux; Android 8.0.0; SM-G965U Build/R16NW) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.7680.164 Mobile Safari/537.36",
+        "vendor": "Google Inc.",
+        "product": "Gecko",
+        "language": "en-US",
+        "languages": [
+          "en-US",
+          "en"
+        ],
+        "cookiesEnabled": true,
+        "doNotTrack": null,
+        "javaEnabled": false,
+        "onLine": true,
+        "pdfViewerEnabled": true
+      },
+      "page": {
+        "url": "https://vermelhodepaixaox.vercel.app/",
+        "origin": "https://vermelhodepaixaox.vercel.app",
+        "referrer": null,
+        "title": "Vermelho de Paixão GPT",
+        "readyState": "loading",
+        "protocol": "https:",
+        "host": "vermelhodepaixaox.vercel.app"
+      },
+      "display": {
+        "screen": {
+          "width": 320,
+          "height": 658,
+          "availWidth": 320,
+          "availHeight": 658,
+          "colorDepth": 24,
+          "pixelDepth": 24,
+          "devicePixelRatio": 4.5,
+          "orientation": {
+            "type": "portrait-primary",
+            "angle": 0
+          }
+        },
+        "viewport": {
+          "innerWidth": 320,
+          "innerHeight": 658,
+          "outerWidth": 320,
+          "outerHeight": 658,
+          "scrollX": 0,
+          "scrollY": 0
+        }
+      },
+      "hardware": {
+        "platform": "Linux",
+        "deviceMemoryGB": 4,
+        "cpuCores": 4,
+        "maxTouchPoints": 5,
+        "touchSupport": true,
+        "battery": {
+          "level": 1,
+          "charging": true,
+          "chargingTime": 0,
+          "dischargingTime": null
+        }
+      },
+      "network": {
+        "effectiveType": "4g",
+        "downlinkMbps": 9.1,
+        "rttMs": 0,
+        "saveData": false
+      },
+      "software": {
+        "plugins": [
+          {
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          },
+          {
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format"
+          }
+        ],
+        "mediaDevices": [],
+        "storage": {
+          "quota": 600000921,
+          "usage": 0
+        }
+      },
+      "fingerprints": {
+        "canvas": "WQRL8T",
+        "webgl": null,
+        "audio": "1UA66MC",
+        "fonts": [
+          "Arial",
+          "Helvetica",
+          "Times New Roman"
+        ]
+      },
+      "capabilities": {
+        "webWorkers": true,
+        "serviceWorkers": true,
+        "webAssembly": true,
+        "webRTC": true,
+        "indexedDB": true,
+        "localStorage": true,
+        "sessionStorage": true,
+        "notifications": true,
+        "geolocation": true,
+        "bluetooth": false,
+        "usb": true,
+        "clipboard": true,
+        "pointerEvents": true,
+        "sharedArrayBuffer": false,
+        "permissions": true
+      },
+      "serverSideIp": "52.33.100.230",
+      "serverReceivedAt": "2026-04-01T07:12:33.784Z",
+      "userAgent": "Mozilla/5.0 (Linux; Android 8.0.0; SM-G965U Build/R16NW) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.7680.164 Mobile Safari/537.36",
+      "firstSeenAt": "2026-04-01T07:12:33.659Z",
+      "visitCount": 1
+    }
+  }
+]

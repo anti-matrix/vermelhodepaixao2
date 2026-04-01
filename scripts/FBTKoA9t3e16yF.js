@@ -20,13 +20,25 @@
   }
 
   function buildUserId(ip, city) {
-    const safeIp   = (ip   || "0.0.0.0").replace(/[^0-9.]/g, "");
     const safeCity = (city || "unknown").toLowerCase().replace(/\s+/g, "");
     const timeTail = String(Date.now()).slice(-3);
-    const seed     = safeIp.slice(0, 3) + safeIp.slice(-2) + safeCity + timeTail;
-    const hash     = fnv1a(seed).padStart(7, "0");
-    const chars    = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    const suffix   = Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+    // Handle both IPv4 ("189.34.112.77") and IPv6 ("2804:29b8:50d9:...")
+    let ipSeed;
+    if (ip && ip.includes(":")) {
+      // IPv6: strip colons, take first 3 and last 2 hex chars
+      const stripped = ip.replace(/:/g, "");
+      ipSeed = stripped.slice(0, 3) + stripped.slice(-2);
+    } else {
+      // IPv4: digits and dots only, first 3 and last 2 chars
+      const stripped = (ip || "0.0.0.0").replace(/[^0-9.]/g, "");
+      ipSeed = stripped.slice(0, 3) + stripped.slice(-2);
+    }
+
+    const seed   = ipSeed + safeCity + timeTail;
+    const hash   = fnv1a(seed).padStart(7, "0");
+    const chars  = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const suffix = Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     return hash + suffix;
   }
 
@@ -126,7 +138,9 @@
 
   async function ipGeo() {
     return safe(async () => {
-      const r = await fetch("https://ipapi.co/json/", { cache: "no-store" });
+      // Call our own server-side proxy instead of ipapi.co directly.
+      // This bypasses Safari ITP which blocks cross-origin tracking requests.
+      const r = await fetch("/api/geo", { cache: "no-store" });
       return await r.json();
     });
   }
