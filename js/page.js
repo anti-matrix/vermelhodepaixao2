@@ -7,7 +7,7 @@ const ErrorMsgs = {
 };
 const quemSomos = {
     title: 'Vermelho de Paixão X - Arquivo e IA',
-    content: 'O Vermelho de Paixão é, de primeira maneira, uma homenagem ao saudoso blog <a class="link-danger link-offset-2 link-offset-3-hover link-underline link-underline-opacity-0 link-underline-opacity-75-hover" href="vermelhodepaixao.com.br">"Vermelho de Paixão"</a>. Ficamos muito tristes com a notícia da descontinuação do Blog.<br> Nesse aplcativo há o arquivo completo das mais de 37 mil postagens do antigo site, e as notícias geradas pelo Vermelho de Paixão GPT são todas baseadas nos posts do antigo site. <br>Essa pequena aplicação é a nossa maneira de manter vivo o legado desse maravilhoso site que fez tão grande parte da história americana. <br><br> A.F.C O.H.S',
+    content: 'O Vermelho de Paixão é, de primeira maneira, uma homenagem ao saudoso blog <a class="link-danger link-offset-2 link-offset-3-hover link-underline link-underline-opacity-0 link-underline-opacity-75-hover" href="vermelhodepaixao.com.br">"Vermelho de Paixão"</a>. Ficamos muito tristes com a notícia da descontinuação do Blog.<br> Nesse aplicativo há o arquivo completo das mais de 37 mil postagens do antigo site, e as notícias geradas pelo Vermelho de Paixão GPT são todas baseadas nos posts do antigo site. <br>Essa pequena aplicação é a nossa maneira de manter vivo o legado desse maravilhoso site que fez tão grande parte da história americana. <br><br> A.F.C O.H.S',
     author: 'Equipe VdPX'
 };
 
