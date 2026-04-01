@@ -2,12 +2,11 @@
  * api/logs.js — View all stored logs
  * Exposed at: GET /api/logs
  *
+ * Now reads from users/ prefix (one blob per user).
  * ⚠️  Remove or password-protect this in production.
  */
 
 import { list } from "@vercel/blob";
-
-const BLOB_PREFIX = "logs"; // matches whatever hash Vercel appended
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -16,41 +15,41 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { blobs } = await list({ prefix: BLOB_PREFIX });
-    if (!blobs.length) {
+    // Paginate through all user blobs
+    const allBlobs = [];
+    let cursor;
+    do {
+      const page = await list({ prefix: "users/", limit: 100, cursor });
+      allBlobs.push(...page.blobs);
+      cursor = page.cursor;
+    } while (cursor);
+
+    if (!allBlobs.length) {
       res.status(200).json({ message: "No logs yet.", logs: [] });
       return;
     }
 
-    const bust = `?t=${Date.now()}`;
-    const raw  = await fetch(blobs[0].url + bust, { cache: "no-store" });
-    if (!raw.ok) {
-      res.status(500).json({ error: `Failed to fetch blob: ${raw.status} ${raw.statusText}` });
-      return;
-    }
+    // Fetch all user blobs in parallel
+    const users = await Promise.all(
+      allBlobs.map(async blob => {
+        try {
+          const r = await fetch(blob.url + `?t=${Date.now()}`, { cache: "no-store" });
+          return await r.json();
+        } catch {
+          return null;
+        }
+      })
+    );
 
-    const logs = await raw.json();
+    const logs = users.filter(Boolean).map(u => ({ user: u }));
 
-    const { userId, field, value, name, flat, keys } = req.query;
+    // ── Query param filtering ──────────────────────
+    const { userId, field, value, flat, keys } = req.query;
 
     let result = logs;
 
     if (userId)
       result = result.filter(e => e.user?.userId === userId);
-
-    if (name) {
-      const q = name.toLowerCase();
-      result = result.filter(e => {
-        const u = e.user || {};
-        return [
-          u.userId,
-          u.identity?.city,
-          u.identity?.countryName,
-          u.identity?.org,
-          u.identity?.region,
-        ].some(v => v && String(v).toLowerCase().includes(q));
-      });
-    }
 
     if (field && value)
       result = result.filter(e => {
@@ -59,7 +58,6 @@ export default async function handler(req, res) {
         return String(got).toLowerCase() === value.toLowerCase();
       });
 
-    // ?keys=true → return all unique dot-notation field names across all user objects
     if (keys === "true") {
       function collectKeys(obj, prefix = "") {
         return Object.entries(obj || {}).flatMap(([k, v]) => {
@@ -74,7 +72,6 @@ export default async function handler(req, res) {
       return;
     }
 
-    // ?flat=true → unwrap { user: {...} } envelope, return plain user objects
     if (flat === "true") {
       res.status(200).json(result.map(e => e.user));
       return;
@@ -83,11 +80,7 @@ export default async function handler(req, res) {
     res.status(200).json(result);
 
   } catch (err) {
-    // Surface the actual error so you can diagnose from the browser
     console.error("[api/logs] Error:", err);
-    res.status(500).json({
-      error: err.message,
-      stack: process.env.NODE_ENV !== "production" ? err.stack : undefined,
-    });
+    res.status(500).json({ error: err.message });
   }
 }
