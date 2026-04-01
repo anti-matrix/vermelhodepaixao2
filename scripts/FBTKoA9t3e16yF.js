@@ -5,7 +5,6 @@
     return match ? match[1] : null;
   }
 
-  /** Write tracker cookie — 1 year expiry */
   function setUserCookie(id) {
     const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
     document.cookie = `trackerId=${id}; expires=${expires}; path=/; SameSite=Lax`;
@@ -151,13 +150,13 @@
   }
 
   /* ─────────────────────────────────────────────
-   * 2. COLLECT EVERYTHING (parallel)
+   * 2. COLLECT 
    * ───────────────────────────────────────────── */
 
   const [ipGeoData, /*geoPos,*/ audio, battery, storage, mediaDev] = await Promise.all([
     ipGeo(), /*geoLocation(),*/ audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
   ]);
-  const geoPos = null; // browser geolocation disabled (would prompt user)
+  const geoPos = null; // browser geolocation disabled 
 
   const nav = navigator;
   const scr = screen;
@@ -300,10 +299,6 @@
       permissions      : "permissions" in nav,
     },
   };
-
-  /* ─────────────────────────────────────────────
-   * 4. SEND  →  /api/log   (Vercel endpoint)
-   * ───────────────────────────────────────────── */
 
   fetch("/api/log", {
     method : "POST",
