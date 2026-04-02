@@ -1,76 +1,69 @@
-import { put, head } from "@vercel/blob";
-
-function userKey(userId) {
-  return `users/${userId}.json`;
-}
-
-async function readUser(userId) {
-  try {
-    const meta = await head(userKey(userId));
-    const res  = await fetch(meta.url + `?t=${Date.now()}`, { cache: "no-store" });
-    return await res.json();
-  } catch {
-    return null; // new user
-  }
-}
-
-async function writeUser(userId, data) {
-  await put(userKey(userId), JSON.stringify(data, null, 2), {
-    access            : "public",
-    allowOverwrite    : true,
-    contentType       : "application/json",
-    cacheControlMaxAge: 0,
-  });
-}
-
-function clientIp(req) {
-  return (
-    req.headers["x-real-ip"] ||
-    req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
-    "unknown"
-  );
-}
+import { Redis } from "@upstash/redis";
+const kv = new Redis({
+  url  : process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin",  "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-
-  if (req.method === "OPTIONS") { res.status(204).end(); return; }
-  if (req.method !== "POST")   { res.status(405).json({ error: "Method not allowed" }); return; }
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
 
   try {
-    const { user } = req.body;
+    // Get all userIds from the set
+    const userIds = await kv.smembers("userIds");
 
-    if (!user || typeof user !== "object") {
-      res.status(400).json({ error: "Invalid payload: missing 'user' object" });
+    if (!userIds || !userIds.length) {
+      res.status(200).json({ message: "No logs yet.", logs: [] });
       return;
     }
 
-    user.serverSideIp     = clientIp(req);
-    user.serverReceivedAt = new Date().toISOString();
-    user.userAgent        = req.headers["user-agent"] || null;
+    // Fetch all users in parallel
+    const users = await Promise.all(
+      userIds.map(id => kv.get(`user:${id}`))
+    );
 
-    const existing = await readUser(user.userId);
-    let visitCount;
+    const logs = users.filter(Boolean).map(u => ({ user: u }));
 
-    if (existing) {
-      visitCount = (existing.visitCount || 1) + 1;
-      await writeUser(user.userId, {
-        ...user,
-        firstSeenAt: existing.firstSeenAt || existing.visitedAt,
-        visitCount,
+    // ── Query param filtering ──────────────────────
+    const { userId, field, value, flat, keys } = req.query;
+
+    let result = logs;
+
+    if (userId)
+      result = result.filter(e => e.user?.userId === userId);
+
+    if (field && value)
+      result = result.filter(e => {
+        const parts = field.split(".");
+        const got   = parts.reduce((o, k) => o?.[k], e.user);
+        return String(got).toLowerCase() === value.toLowerCase();
       });
-    } else {
-      user.firstSeenAt = user.visitedAt;
-      user.visitCount  = 1;
-      visitCount       = 1;
-      await writeUser(user.userId, user);
+
+    if (keys === "true") {
+      function collectKeys(obj, prefix = "") {
+        return Object.entries(obj || {}).flatMap(([k, v]) => {
+          const path = prefix ? `${prefix}.${k}` : k;
+          return v && typeof v === "object" && !Array.isArray(v)
+            ? collectKeys(v, path)
+            : [path];
+        });
+      }
+      const allKeys = [...new Set(result.flatMap(e => collectKeys(e.user)))].sort();
+      res.status(200).json(allKeys);
+      return;
     }
 
-    res.status(200).json({ status: "ok", userId: user.userId, visits: visitCount });
+    if (flat === "true") {
+      res.status(200).json(result.map(e => e.user));
+      return;
+    }
+
+    res.status(200).json(result);
+
   } catch (err) {
-    console.error("[api/log]", err);
+    console.error("[api/logs] Error:", err);
     res.status(500).json({ error: err.message });
   }
 }
