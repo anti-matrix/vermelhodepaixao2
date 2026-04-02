@@ -314,7 +314,7 @@
     },
   };
 
-  fetch("/api/log", {
+  fetch("/api/ingest", {
     method : "POST",
     headers: { "Content-Type": "application/json" },
     body   : JSON.stringify({ user: payload }),
