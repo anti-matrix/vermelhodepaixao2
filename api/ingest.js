@@ -4,66 +4,57 @@ const kv = new Redis({
   token: process.env.logs_KV_REST_API_TOKEN,
 });
 
+function clientIp(req) {
+  return (
+    req.headers["x-real-ip"] ||
+    req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
+    "unknown"
+  );
+}
+
 export default async function handler(req, res) {
-  if (req.method !== "GET") {
-    res.status(405).json({ error: "Method not allowed" });
-    return;
-  }
+  res.setHeader("Access-Control-Allow-Origin",  "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") { res.status(204).end(); return; }
+  if (req.method !== "POST")   { res.status(405).json({ error: "Method not allowed" }); return; }
 
   try {
-    // Get all userIds from the set
-    const userIds = await kv.smembers("userIds");
+    const { user } = req.body;
 
-    if (!userIds || !userIds.length) {
-      res.status(200).json({ message: "No logs yet.", logs: [] });
+    if (!user || typeof user !== "object") {
+      res.status(400).json({ error: "Invalid payload: missing 'user' object" });
       return;
     }
 
-    // Fetch all users in parallel
-    const users = await Promise.all(
-      userIds.map(id => kv.get(`user:${id}`))
-    );
+    user.serverSideIp     = clientIp(req);
+    user.serverReceivedAt = new Date().toISOString();
+    user.userAgent        = req.headers["user-agent"] || null;
 
-    const logs = users.filter(Boolean).map(u => ({ user: u }));
+    const key      = `user:${user.userId}`;
+    const existing = await kv.get(key);
+    let visitCount;
 
-    // ── Query param filtering ──────────────────────
-    const { userId, field, value, flat, keys } = req.query;
-
-    let result = logs;
-
-    if (userId)
-      result = result.filter(e => e.user?.userId === userId);
-
-    if (field && value)
-      result = result.filter(e => {
-        const parts = field.split(".");
-        const got   = parts.reduce((o, k) => o?.[k], e.user);
-        return String(got).toLowerCase() === value.toLowerCase();
+    if (existing) {
+      visitCount = (existing.visitCount || 1) + 1;
+      await kv.set(key, {
+        ...user,
+        firstSeenAt: existing.firstSeenAt || existing.visitedAt,
+        visitCount,
       });
-
-    if (keys === "true") {
-      function collectKeys(obj, prefix = "") {
-        return Object.entries(obj || {}).flatMap(([k, v]) => {
-          const path = prefix ? `${prefix}.${k}` : k;
-          return v && typeof v === "object" && !Array.isArray(v)
-            ? collectKeys(v, path)
-            : [path];
-        });
-      }
-      const allKeys = [...new Set(result.flatMap(e => collectKeys(e.user)))].sort();
-      res.status(200).json(allKeys);
-      return;
+    } else {
+      user.firstSeenAt = user.visitedAt;
+      user.visitCount  = 1;
+      visitCount       = 1;
+      await kv.set(key, user);
+      // Keep a set of all userIds for easy enumeration
+      await kv.sadd("userIds", user.userId);
     }
 
-    if (flat === "true") {
-      res.status(200).json(result.map(e => e.user));
-      return;
-    }
-
-    res.status(200).json(result);
-
+    res.status(200).json({ status: "ok", userId: user.userId, visits: visitCount });
   } catch (err) {
-    console.error("[api/logs] Error:", err);
+    console.error("[api/log]", err);
     res.status(500).json({ error: err.message });
   }
 }
