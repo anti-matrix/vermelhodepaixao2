@@ -38,6 +38,27 @@
             color: #8d6e63;
             margin-bottom: 16px;
             font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        #coin-icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        #coin-icon.pop {
+            animation: coinPop 0.4s ease;
+        }
+
+        @keyframes coinPop {
+            0%   { transform: scale(1)   rotate(0deg);   }
+            40%  { transform: scale(1.4) rotate(15deg);  }
+            70%  { transform: scale(0.9) rotate(-8deg);  }
+            100% { transform: scale(1)   rotate(0deg);   }
         }
 
         #image-wrapper {
@@ -115,7 +136,15 @@
 </head>
 <body>
     <div id="game">
-        <div id="score">Pontos: <span id="score-value">0</span></div>
+        <div id="score">
+            Pontos:
+            <svg id="coin-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="10" fill="#ffd54f" stroke="#f9a825" stroke-width="2"/>
+                <circle cx="12" cy="12" r="6.5" fill="none" stroke="#f9a825" stroke-width="1.2"/>
+                <text x="12" y="16" text-anchor="middle" font-size="10" font-weight="bold" fill="#f9a825" font-family="Arial, sans-serif">$</text>
+            </svg>
+            <span id="score-value">0</span>
+        </div>
 
         <div id="image-wrapper">
             <span id="loading">Carregando imagem...</span>
@@ -135,6 +164,6 @@
         <div id="hint">Clique na caixa, digite a palavra e aperte Enter</div>
     </div>
 
-    <script type="text/javascript" src="js/seeandtype.js"></script>
+    <script type="text/javascript" src="js/aprender.js"></script>
 </body>
 </html>

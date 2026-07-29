@@ -1,10 +1,12 @@
 // ── Configuration ──────────────────────────────────────────────
 const STYLES = ["realista", "desenho", "animacao"];
+const CORRECT_SOUND_PATH = "sounds/correct.mp3";
+const WRONG_SOUND_PATH   = "sounds/wrong.mp3";
 
 // ── State ──────────────────────────────────────────────────────
 let words = [];
 let currentWord = null;
-let score = 0;
+let userId = null;
 let attempts = 0;
 const MAX_ATTEMPTS = 3;
 
@@ -13,22 +15,28 @@ const imageWrapper = document.getElementById("image-wrapper");
 const input        = document.getElementById("answer-input");
 const feedback     = document.getElementById("feedback");
 const scoreValue   = document.getElementById("score-value");
+const coinIcon     = document.getElementById("coin-icon");
 const hint         = document.getElementById("hint");
+
+// ── Sounds ─────────────────────────────────────────────────────
+// Missing files fail silently — drop your mp3s in /sounds/ and they'll just work.
+const correctSound = new Audio(CORRECT_SOUND_PATH);
+const wrongSound    = new Audio(WRONG_SOUND_PATH);
+correctSound.volume = 0.6;
+wrongSound.volume   = 0.4;
+
+function playSound(audio) {
+    audio.currentTime = 0;
+    audio.play().catch(() => {}); // ignore autoplay-policy / missing-file errors
+}
 
 // ── Helpers ────────────────────────────────────────────────────
 
-/**
- * Normalize a string for comparison:
- * - lowercase
- * - strip accents (á→a, ã→a, é→e, ê→e, etc.)
- * - trim whitespace
- * This lets a kid type "passaro" and still match "pássaro".
- */
 function normalize(str) {
     return str
         .toLowerCase()
         .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "") // strip diacritics
+        .replace(/[\u0300-\u036f]/g, "")
         .trim();
 }
 
@@ -39,6 +47,69 @@ function randomItem(arr) {
 function setFeedback(text, type) {
     feedback.textContent = text;
     feedback.className = type || "";
+}
+
+/** Read the tracker's cookie directly — same regex the tracker itself uses. */
+function getTrackerCookie() {
+    const match = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
+    return match ? match[1] : null;
+}
+
+/** Resolve a userId to tie scores to. **/
+async function resolveUserId() {
+    const immediate = getTrackerCookie();
+    if (immediate) return immediate;
+
+    const maxAttempts = 8;      // ~2.4s total
+    const delayMs     = 300;
+
+    for (let i = 0; i < maxAttempts; i++) {
+        await new Promise(r => setTimeout(r, delayMs));
+        const cookie = getTrackerCookie();
+        if (cookie) return cookie;
+    }
+
+    // Fallback: session-only id (not synced across devices/tabs, but game still works)
+    let fallback = sessionStorage.getItem("aprender_fallback_id");
+    if (!fallback) {
+        fallback = "local-" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem("aprender_fallback_id", fallback);
+    }
+    console.warn("[aprender] Tracker cookie not found — using local fallback ID:", fallback);
+    return fallback;
+}
+
+// ── Score persistence ──────────────────────────────────────────
+
+async function fetchScore() {
+    try {
+        const res = await fetch(`/api/score?userId=${encodeURIComponent(userId)}`);
+        const data = await res.json();
+        scoreValue.textContent = data.score || 0;
+    } catch (err) {
+        console.error("[aprender] Erro ao buscar pontuação:", err);
+        scoreValue.textContent = "0";
+    }
+}
+
+async function incrementScore() {
+    try {
+        const res = await fetch("/api/score", {
+            method : "POST",
+            headers: { "Content-Type": "application/json" },
+            body   : JSON.stringify({ userId }),
+        });
+        const data = await res.json();
+        scoreValue.textContent = data.score;
+
+        // Little coin-pop animation on update
+        coinIcon.classList.remove("pop");
+        void coinIcon.offsetWidth; // force reflow so the animation can re-trigger
+        coinIcon.classList.add("pop");
+
+    } catch (err) {
+        console.error("[aprender] Erro ao salvar pontuação:", err);
+    }
 }
 
 // ── Load word bank ─────────────────────────────────────────────
@@ -52,7 +123,6 @@ async function loadWords() {
 // ── Round flow ─────────────────────────────────────────────────
 
 async function nextRound() {
-    // Reset state
     attempts = 0;
     input.value = "";
     input.className = "";
@@ -60,7 +130,6 @@ async function nextRound() {
     setFeedback("", "");
     imageWrapper.innerHTML = '<span id="loading">Carregando imagem...</span>';
 
-    // Pick a random word and style
     currentWord = randomItem(words);
     const style = randomItem(STYLES);
 
@@ -94,15 +163,15 @@ function checkAnswer() {
     const userAnswer = normalize(input.value);
     const correct    = normalize(currentWord.pt);
 
-    if (!userAnswer) return; // ignore empty submits
+    if (!userAnswer) return;
 
     if (userAnswer === correct) {
         // ── Correct! ──
-        score++;
-        scoreValue.textContent = score;
         input.className = "correct";
         setFeedback("Muito bem! 🎉", "correct");
         input.disabled = true;
+        playSound(correctSound);
+        incrementScore();
 
         setTimeout(nextRound, 1500);
 
@@ -110,6 +179,7 @@ function checkAnswer() {
         // ── Wrong ──
         attempts++;
         input.className = "wrong";
+        playSound(wrongSound);
 
         if (attempts >= MAX_ATTEMPTS) {
             setFeedback(`A resposta era: ${currentWord.pt}`, "wrong");
@@ -118,7 +188,6 @@ function checkAnswer() {
         } else {
             setFeedback("Tente de novo!", "wrong");
             input.value = "";
-            // Remove shake class after animation so it can re-trigger
             setTimeout(() => { input.className = ""; }, 300);
         }
     }
@@ -135,6 +204,7 @@ input.addEventListener("keydown", (e) => {
 // ── Init ───────────────────────────────────────────────────────
 
 document.addEventListener("DOMContentLoaded", async () => {
-    await loadWords();
+    userId = await resolveUserId();
+    await Promise.all([loadWords(), fetchScore()]);
     await nextRound();
 });
