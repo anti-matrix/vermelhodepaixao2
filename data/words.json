@@ -20,6 +20,6 @@
     { "id": 18, "pt": "flor",       "prompt": "a flower",    "category": "objeto" },
     { "id": 19, "pt": "violão",     "prompt": "a guitar",    "category": "objeto" },
     { "id": 20, "pt": "guitarra",   "prompt": "an eletric guitar",    "category": "objeto" },
-    { "id": 22, "pt": "bicicleta",  "prompt": "a bicycle",   "category": "objeto" }
+    { "id": 21, "pt": "bicicleta",  "prompt": "a bicycle",   "category": "objeto" }
   ]
 }
