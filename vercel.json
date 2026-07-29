@@ -1,13 +1,3 @@
 {
-  "trailingSlash": false,
-  "functions": {
-    "api/ingest.js": { "memory": 256 },
-    "api/logs.js":   { "memory": 256 },
-    "api/geo.js":    { "memory": 256 }
-  },
-  "routes": [
-    { "src": "/api/ingest", "dest": "/api/ingest.js", "methods": ["POST", "OPTIONS"] },
-    { "src": "/api/logs",   "dest": "/api/logs.js",   "methods": ["GET",  "OPTIONS"] },
-    { "src": "/api/geo",    "dest": "/api/geo.js",    "methods": ["GET",  "OPTIONS"] }
-  ]
+  "trailingSlash": false
 }

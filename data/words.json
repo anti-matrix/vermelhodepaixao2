@@ -1,0 +1,24 @@
+{
+  "words": [
+    { "id": 1,  "pt": "gato",       "prompt": "a cat",       "category": "animal" },
+    { "id": 2,  "pt": "cachorro",   "prompt": "a dog",       "category": "animal" },
+    { "id": 3,  "pt": "elefante",   "prompt": "an elephant", "category": "animal" },
+    { "id": 4,  "pt": "borboleta",  "prompt": "a butterfly", "category": "animal" },
+    { "id": 5,  "pt": "peixe",      "prompt": "a fish",      "category": "animal" },
+    { "id": 6,  "pt": "pássaro",    "prompt": "a bird",      "category": "animal" },
+    { "id": 7,  "pt": "coelho",     "prompt": "a rabbit",    "category": "animal" },
+    { "id": 8,  "pt": "leão",       "prompt": "a lion",      "category": "animal" },
+    { "id": 9,  "pt": "casa",       "prompt": "a house",     "category": "objeto" },
+    { "id": 10, "pt": "carro",      "prompt": "a car",       "category": "objeto" },
+    { "id": 11, "pt": "bola",       "prompt": "a ball",      "category": "objeto" },
+    { "id": 12, "pt": "livro",      "prompt": "a book",      "category": "objeto" },
+    { "id": 13, "pt": "cadeira",    "prompt": "a chair",     "category": "objeto" },
+    { "id": 14, "pt": "chapéu",     "prompt": "a hat",       "category": "objeto" },
+    { "id": 15, "pt": "árvore",     "prompt": "a tree",      "category": "objeto" },
+    { "id": 16, "pt": "sol",        "prompt": "the sun",     "category": "objeto" },
+    { "id": 17, "pt": "estrela",    "prompt": "a star",      "category": "objeto" },
+    { "id": 18, "pt": "flor",       "prompt": "a flower",    "category": "objeto" },
+    { "id": 19, "pt": "guitarra",   "prompt": "a guitar",    "category": "objeto" },
+    { "id": 20, "pt": "bicicleta",  "prompt": "a bicycle",   "category": "objeto" }
+  ]
+}
