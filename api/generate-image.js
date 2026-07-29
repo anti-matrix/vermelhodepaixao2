@@ -1,19 +1,15 @@
 /**
- * api/generate-image.js — Server-side Gemini proxy
+ * api/generate-image.js — Server-side Cloudflare Workers AI proxy
  * Exposed at: POST /api/generate-image
- *
- * Uses Google's Gemini 2.5 Flash Image (Nano Banana) 
  *
  * Body: { prompt: "a cat", style: "realista" | "desenho" | "animacao" }
  * Returns: { base64, mimeType, style, prompt }
  */
 
-const GEMINI_MODEL    = "gemini-2.5-flash-image";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
-// Gemini has no style enum -- style is expressed as natural language in the prompt
 const STYLE_PROMPTS = {
-  realista: "photorealistic photograph, natural lighting",
+  realista: "photorealistic photograph, natural lighting, high detail",
   desenho : "simple hand-drawn pencil sketch illustration, black and white line art",
   animacao: "colorful cartoon illustration, flat vector animation style",
 };
@@ -34,8 +30,11 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(500).json({ error: "GEMINI_API_KEY not configured" });
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken  = process.env.CLOUDFLARE_API_TOKEN;
+
+    if (!accountId || !apiToken) {
+      res.status(500).json({ error: "CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN not configured" });
       return;
     }
 
@@ -46,34 +45,51 @@ export default async function handler(req, res) {
       `Simple, single clear subject centered in frame, plain solid-color background, ` +
       `no text or watermarks, kid-friendly educational illustration for children learning vocabulary.`;
 
-    const apiRes = await fetch(`${GEMINI_ENDPOINT}?key=${process.env.GEMINI_API_KEY}`, {
+    const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`;
+
+    const apiRes = await fetch(cfUrl, {
       method : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: { responseModalities: ["IMAGE"] },
-      }),
+      headers: {
+        "Authorization": `Bearer ${apiToken}`,
+        "Content-Type" : "application/json",
+        "Accept"       : "application/json", // force JSON response with base64, not raw bytes
+      },
+      body: JSON.stringify({ prompt: fullPrompt }),
     });
 
     if (!apiRes.ok) {
       const errBody = await apiRes.text();
-      console.error("[api/generate-image] Gemini error:", apiRes.status, errBody);
+      console.error("[api/generate-image] Cloudflare error:", apiRes.status, errBody);
       res.status(502).json({ error: "Image generation failed", detail: errBody });
       return;
     }
 
-    const data  = await apiRes.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const imagePart = parts.find(p => p.inlineData?.data);
+    const contentType = apiRes.headers.get("content-type") || "";
+    let base64;
 
-    if (!imagePart) {
-      res.status(502).json({ error: "No image returned", detail: data });
+    if (contentType.includes("application/json")) {
+      const data = await apiRes.json();
+
+      if (!data.success) {
+        res.status(502).json({ error: "Cloudflare returned failure", detail: data.errors });
+        return;
+      }
+
+      base64 = data.result?.image;
+    } else {
+      // Fallback: raw binary image bytes
+      const buffer = await apiRes.arrayBuffer();
+      base64 = Buffer.from(buffer).toString("base64");
+    }
+
+    if (!base64) {
+      res.status(502).json({ error: "No image returned" });
       return;
     }
 
     res.status(200).json({
-      base64  : imagePart.inlineData.data,
-      mimeType: imagePart.inlineData.mimeType || "image/png",
+      base64,
+      mimeType: "image/jpeg",
       style,
       prompt,
     });
