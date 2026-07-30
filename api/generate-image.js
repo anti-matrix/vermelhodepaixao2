@@ -42,7 +42,7 @@ export default async function handler(req, res) {
 
     const fullPrompt =
       `${prompt}, ${styleDescription}. ` +
-      `Simple, single clear subject centered in frame, plain solid-color background, ` +
+      `Simple, single clear subject centered in frame depicted with absolute precision, plain solid-color background, ` +
       `no text or watermarks, kid-friendly educational illustration for children learning vocabulary.`;
 
     const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`;
