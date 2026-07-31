@@ -63,7 +63,7 @@
     { "id": 61, "pt": "falcão", "prompt": "a falcon", "category": "animal" },
     { "id": 62, "pt": "gaivota", "prompt": "a seagull", "category": "animal" },
     { "id": 64, "pt": "beija-flor", "prompt": "a hummingbird", "category": "animal" },
-    { "id": 65, "pt": "pica-pau", "prompt": "a woodpecker", "category": "animal" },
+    { "id": 65, "pt": "lixo", "prompt": "a trash can", "category": "object" },
     { "id": 66, "pt": "corvo", "prompt": "a crow", "category": "animal" },
     { "id": 67, "pt": "pombo", "prompt": "a pigeon", "category": "animal" },
     { "id": 68, "pt": "casa", "prompt": "a house", "category": "objeto" },
