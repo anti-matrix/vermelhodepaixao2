@@ -9,6 +9,9 @@ let currentWord = null;
 let userId = null;
 let attempts = 0;
 const MAX_ATTEMPTS = 3;
+let streakCategory = null;
+let streakCount = 0;
+const MAX_CONSECUTIVE_CATEGORY = 3;
 
 // ── DOM elements ───────────────────────────────────────────────
 const imageWrapper = document.getElementById("image-wrapper");
@@ -42,6 +45,46 @@ function normalize(str) {
 
 function randomItem(arr) {
     return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/** Pick a word, never showing more than MAX_CONSECUTIVE_CATEGORY of the same category in a row. */
+function pickWord() {
+    let pool = words;
+    if (streakCount >= MAX_CONSECUTIVE_CATEGORY) {
+        const other = words.filter(w => w.category !== streakCategory);
+        if (other.length > 0) pool = other;
+    }
+
+    const word = randomItem(pool);
+
+    if (word.category === streakCategory) {
+        streakCount++;
+    } else {
+        streakCategory = word.category;
+        streakCount = 1;
+    }
+    return word;
+}
+
+/** Fetch a generated image, retrying on 502 after a 0.5s delay. */
+async function fetchImage(prompt, style) {
+    const MAX_RETRIES = 3;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const res = await fetch("/api/generate-image", {
+            method : "POST",
+            headers: { "Content-Type": "application/json" },
+            body   : JSON.stringify({ prompt, style }),
+        });
+
+        if (res.ok) return res.json();
+
+        if (res.status === 502 && attempt < MAX_RETRIES) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+        }
+        throw new Error("Falha ao gerar imagem");
+    }
 }
 
 function setFeedback(text, type) {
@@ -130,19 +173,11 @@ async function nextRound() {
     setFeedback("", "");
     imageWrapper.innerHTML = '<span id="loading">Carregando imagem...</span>';
 
-    currentWord = randomItem(words);
+    currentWord = pickWord();
     const style = randomItem(STYLES);
 
     try {
-        const res = await fetch("/api/generate-image", {
-            method : "POST",
-            headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ prompt: currentWord.prompt, style }),
-        });
-
-        if (!res.ok) throw new Error("Falha ao gerar imagem");
-
-        const data = await res.json();
+        const data = await fetchImage(currentWord.prompt, style);
 
         const img = document.createElement("img");
         img.src = `data:${data.mimeType || "image/png"};base64,${data.base64}`;
