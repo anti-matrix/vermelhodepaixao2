@@ -68,7 +68,7 @@ function pickWord() {
 
 /** Fetch a generated image, retrying on 502 after a 0.5s delay. */
 async function fetchImage(prompt, style) {
-    const MAX_RETRIES = 3;
+    const MAX_RETRIES = 5;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         const res = await fetch("/api/generate-image", {
@@ -188,7 +188,7 @@ async function nextRound() {
 
     } catch (err) {
         console.error("[aprender] Erro ao carregar imagem:", err);
-        imageWrapper.innerHTML = '<span id="loading">Erro ao carregar. Tente de novo!</span>';
+        location.reload();
     }
 
     input.disabled = false;
