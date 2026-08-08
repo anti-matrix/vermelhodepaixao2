@@ -1,8 +1,8 @@
 /**
  * api/articles.js — Public developer API for the article database.
  *
- * DEVTOOL-level auth (VPX_DEVTOOLS_KEYS env var). The full
- * api_materias.json is never exposed — articles are pulled by _id instead:
+ * DEVTOOL-level auth. Articles are pulled by _id — the full file is never
+ * exposed:
  *
  *   GET /api/articles?snippet=1                        structure preview + usage
  *   GET /api/articles?id=86099                         full article (all fields)
@@ -49,9 +49,8 @@ async function handler(req, res) {
     if (snippet !== undefined) {
       return res.json({
         meta: {
-          file     : "scripts/api_materias.json",
-          total    : articles.length,
-          note     : "the full file is not exposed — pull articles by _id instead",
+          total : articles.length,
+          note  : "the full file is not exposed — pull articles by _id instead",
         },
         sample: articles[0],
         usage : [
@@ -119,9 +118,9 @@ export default async function router(req, res) {
     const keys = devToolKeys();
     const probe = req.query.probe;
     return res.json({
-      devtoolKeysEnvSet : Boolean(process.env.VPX_DEVTOOLS_KEYS),
-      devtoolKeyCount   : keys.length,
-      probeMatches      : probe != null ? keys.includes(String(probe)) : undefined,
+      keysEnvSet     : Boolean(process.env.VPX_DEVTOOLS_KEYS),
+      devtoolKeyCount: keys.length,
+      probeMatches   : probe != null ? keys.includes(String(probe)) : undefined,
     });
   }
 
