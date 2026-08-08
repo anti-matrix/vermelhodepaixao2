@@ -96,7 +96,7 @@ function createYouTubeEmbedUrl(videoId, options = {}) {
     return embedUrl;
 }
 
-// Updated function to handle video embeds more robustly
+// Create the video embed for a post
 function createVideoEmbed(videosrc, videowth, videohgt, title) {
     if (!videosrc || videosrc === 'None') return null;
     
@@ -130,7 +130,7 @@ function createVideoEmbed(videosrc, videowth, videohgt, title) {
         return videoContainer;
     }
     
-    // Handle other video sources (if needed in the future)
+    // Unsupported video source
     return null;
 }
 
@@ -291,7 +291,7 @@ function showLoading(show) {
     }
 }
 
-// Show/hide no more posts message - THIS WAS MISSING
+// Show/hide the "no more posts" message
 function showNoMorePosts(show) {
     const noMore = document.getElementById("noMorePosts");
     const loading = document.getElementById("loadingIndicator");
@@ -330,7 +330,6 @@ function loadMorePosts() {
     isLoading = true;
     showLoading(true);
     
-    // Simulate loading delay for better UX
     setTimeout(() => {
         const postsToLoad = filteredPosts || x;
         const startIndex = currentPage * postsPerPage;
@@ -352,7 +351,7 @@ function loadMorePosts() {
         }
         
         isLoading = false;
-    }, 300); // Small delay for better UX
+    }, 300);
 }
 
 // Perform search
@@ -444,8 +443,6 @@ document.addEventListener('DOMContentLoaded', function() {
             window.history.pushState({}, '', url);
         });
     }
-    
-    // Clear search button (optional - you can add a clear button later)
     
     // Initial load
     if (typeof x !== 'undefined' && Array.isArray(x)) {

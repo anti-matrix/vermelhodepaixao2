@@ -51,7 +51,7 @@ if (vp_width > 768) {
 
 // ==================== ARTICLE FUNCTIONS ====================
 
-// Helper function to add \\ if available
+// Helper function to add an image if available
 function addImageIfAvailable(artigo, container) {
     if (artigo.imgsrc && artigo.imgsrc !== 'None') {
         try {
@@ -112,7 +112,7 @@ function createYouTubeEmbedUrl(videoId, options = {}) {
     return embedUrl;
 }
 
-// Updated function to handle video embeds more robustly
+// Create the video embed for a post
 function createVideoEmbed(videosrc, videowth, videohgt, title) {
     if (!videosrc || videosrc === 'None') return null;
     
@@ -146,7 +146,7 @@ function createVideoEmbed(videosrc, videowth, videohgt, title) {
         return videoContainer;
     }
     
-    // Handle other video sources (if needed in the future)
+    // Unsupported video source
     return null;
 }
 
@@ -265,7 +265,7 @@ function createPostCard(artigo) {
     return divcards;
 }
 
-// Load a batch of posts - UPDATED TO HANDLE BOTH GENERATED AND OLD ARTICLES
+// Load a batch of posts
 function loadPostsBatch(startIndex, batchSize) {
     const postsContainer = document.getElementById("_artigos");
     const postsToLoad = filteredPosts || allArticles;
@@ -364,11 +364,9 @@ function displaySingleGeneratedArticle(article, index, total, generationInfo = {
     // Get posts container
     const postsContainer = document.getElementById("_artigos");
     
-    // Create the card - NOTE: createPostCard() already appends to DOM at line 219
-    // So we get the appended element and move it to the top
+    // Create the card (appends it to the DOM) and move it to the top
     createPostCard(artigo);
     
-    // The card was appended at the end, so move it to the top
     const lastCard = postsContainer.lastElementChild;
     if (lastCard && postsContainer.firstChild !== lastCard) {
         postsContainer.insertBefore(lastCard, postsContainer.firstChild);
@@ -380,9 +378,6 @@ function displaySingleGeneratedArticle(article, index, total, generationInfo = {
     if (article._response_time) {
         console.log(`   Tempo de geração no servidor: ${article._response_time.toFixed(2)}s`);
     }
-    
-    // Show success message for this article
-    //showAlert(`Artigo ${index + 1}/${total} gerado: "${artigo.titulo.substring(0, 50)}..."`, 'success');
 }
 
 // Show/hide loading indicator
@@ -415,7 +410,6 @@ function showNoMorePosts(show) {
 function showGenerationStatus(show, message = ErrorMsgs.generating) {
     if (generation_status && generation_message) {
         if (show) {
-            //generation_message.textContent = message;
             generation_status.classList.remove("hidden_");
         } else {
             generation_status.classList.add("hidden_");
@@ -511,7 +505,7 @@ function resetPosts() {
     loadMorePosts();
 }
 
-// Generate articles from query - ALL 3 AND DISPLAY ONE AT A TIME
+// Generate articles from query
 async function generateArticles(query) {
     
     if (!query || query.trim() === '') {
@@ -603,7 +597,7 @@ async function generateArticles(query) {
             
             let displayedCount = 0;
 
-            // Display each article one at a time with a small delay for better UX
+            // Display each article one at a time
             data.articles.forEach((article, index) => {
                 console.log(`\n🖼️ DEBUG Article ${index + 1} Image Info:`);
                 console.log(`   Title: ${article._titulo?.substring(0, 50)}...`);
@@ -643,10 +637,7 @@ async function generateArticles(query) {
                             console.log(`   Timeout threshold: 25s`);
                             console.log(`   Status: 200 OK`);
                             
-                            // Show final alert only if at least one article was displayed
-                            if (displayedCount > 0) {
-                                //showAlert(`${displayedCount} artigo(s) gerado(s) com sucesso!`, 'success');
-                            } else {
+                            if (displayedCount === 0) {
                                 showAlert('Nenhum artigo válido foi gerado. Tente novamente.', 'warning');
                             }
                         }, 500);
@@ -775,7 +766,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Set up event listeners
     window.addEventListener('scroll', debouncedCheckScroll);
     
-    // Search form handler (now generation form)
+    // Search form handler (generation form)
     const searchForm = document.getElementById('searchForm');
     if (searchForm) {
         searchForm.addEventListener('submit', function(e) {

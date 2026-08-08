@@ -67,7 +67,7 @@ function createPostView(artigo) {
     var cardheader = document.createElement("div");
     cardheader.setAttribute("class", "card-header");
     
-    var h5title = document.createElement("h1"); // Changed to h1 for better SEO
+    var h5title = document.createElement("h1");
     h5title.setAttribute("class", "card-title h3 mb-0");
     
     var ctitle = document.createTextNode(artigo.titulo);
@@ -170,22 +170,6 @@ function createPostView(artigo) {
     addElement(divcol2, divauthor);
     addElement(divauthor, spanauthor);
     addElement(spanauthor, contentauthor);
-    
-    // Add back button
-    // var backButton = document.createElement("a");
-    //backButton.setAttribute("href", "index.html");
-    //backButton.setAttribute("class", "btn btn-outline-danger btn-sm mt-3");
-    //backButton.innerHTML = '<i class="bi bi-arrow-left"></i> Voltar para todos os artigos';
-    
-    //var buttonContainer = document.createElement("div");
-    //buttonContainer.setAttribute("class", "text-center mb-4");
-    //addElement(buttonContainer, backButton);
-    
-    //if (divmain.firstChild) {
-    //    divmain.insertBefore(buttonContainer, divmain.firstChild);
-    //} else {
-    //    addElement(divmain, buttonContainer);
-    //}
     
     // Initialize Disqus comments
     initializeDisqus(artigo.id);

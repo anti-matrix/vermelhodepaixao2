@@ -30,7 +30,7 @@ export default async function handler(req, res) {
       const { userId } = req.body;
       if (!userId) { res.status(400).json({ error: "Missing 'userId'" }); return; }
 
-      // Atomic increment — safe even with multiple tabs/requests in flight
+      // Atomic increment of the play counter
       const newScore = await kv.incr(`score:${userId}`);
       res.status(200).json({ score: newScore });
       return;

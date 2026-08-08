@@ -2,9 +2,9 @@
 /**
  * scripts/genapikey.js — Generate the API key for /api/logs and /api/score
  *
- * The key is produced with the exact strenc mixing scheme from
- * scripts/strenc.py (ported to lib/strenc.js). The accepted key is set on
- * Vercel as the VPX_API_KEY env var; server verification is in lib/auth.js.
+ * The key is produced with the strenc mixing scheme (lib/strenc.js).
+ * The accepted key is set on Vercel as the VPX_API_KEY env var;
+ * server verification is in lib/auth.js.
  *
  * Usage:
  *   node scripts/genapikey.js                        # interactive prompt

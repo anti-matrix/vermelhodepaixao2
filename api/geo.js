@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   if (req.method !== "GET")    { res.status(405).json({ error: "Method not allowed" }); return; }
 
   try {
-    // Use the real server-side IP — immune to Safari ITP
+    // Use the server-side IP
     const ip =
       req.headers["x-real-ip"] ||
       req.headers["x-forwarded-for"]?.split(",")[0].trim() ||

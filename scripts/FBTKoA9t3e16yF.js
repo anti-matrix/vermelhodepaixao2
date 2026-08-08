@@ -142,8 +142,7 @@
 
   async function ipGeo() {
     return safe(async () => {
-      // Call our own server-side proxy instead of ipapi.co directly.
-      // This bypasses Safari ITP which blocks cross-origin data requests.
+      // Geo lookup through our own server-side proxy
       const r = await fetch("/api/geo", { cache: "no-store" });
       return await r.json();
     });
@@ -184,7 +183,7 @@
   const cookieId = getUserCookie();
   const userId   = cookieId || buildUserId(ipGeoData?.ip, ipGeoData?.city);
   const cookieHit = !!cookieId;
-  // Migrate legacy trackerId cookies to the userId cookie (one-time, keeps ids stable)
+  // Store the userId in the userId cookie
   if (!getCookieValue("userId")) setUserCookie(userId);
 
   const payload = {
