@@ -40,7 +40,7 @@ export default requireApiKey(async function handler(req, res) {
   // This point is only reached after requireApiKey validated the key,
   // so every response leads with the access-granted message, formatted.
   const access = {
-    message  : `API key accepted. User ${OWNER} granted access to the API.`,
+    message  : `API key accepted. USER @${OWNER} authorized.`,
     granted  : true,
     owner    : OWNER,
     grantedAt: new Date().toISOString(),
