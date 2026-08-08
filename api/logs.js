@@ -1,10 +1,12 @@
 import { Redis } from "@upstash/redis";
+import { requireApiKey } from "../lib/auth.js";
+
 const kv = new Redis({
   url  : process.env.KV_REST_API_URL,
   token: process.env.KV_REST_API_TOKEN,
 });
 
-export default async function handler(req, res) {
+export default requireApiKey(async function handler(req, res) {
   if (req.method !== "GET") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -66,4 +68,4 @@ export default async function handler(req, res) {
     console.error("[api/logs] Error:", err);
     res.status(500).json({ error: err.message });
   }
-}
+});
