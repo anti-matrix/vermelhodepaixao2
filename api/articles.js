@@ -16,7 +16,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireDevTool } from "../lib/auth.js";
+import { requireDevTool, devToolKeys } from "../lib/auth.js";
 
 const DATA_CANDIDATES = [
   join(process.cwd(), "scripts", "api_materias.json"),
@@ -101,4 +101,29 @@ async function handler(req, res) {
   }
 }
 
-export default requireDevTool(handler);
+/**
+ * Route: ?diag=1[&probe=<key>] is unauthenticated (debugging aid).
+ */
+export default async function router(req, res) {
+  res.setHeader("Access-Control-Allow-Origin",  "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key");
+
+  if (req.method === "OPTIONS") { res.status(204).end(); return; }
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  if (req.query?.diag !== undefined) {
+    const keys = devToolKeys();
+    const probe = req.query.probe;
+    return res.json({
+      devtoolKeysEnvSet : Boolean(process.env.VPX_DEVTOOL_KEYS),
+      devtoolKeyCount   : keys.length,
+      probeMatches      : probe != null ? keys.includes(String(probe)) : undefined,
+    });
+  }
+
+  return requireDevTool(handler)(req, res);
+}
