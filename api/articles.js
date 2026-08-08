@@ -45,14 +45,19 @@ async function handler(req, res) {
     const { field, snippet } = q;
     const { articles, byId } = await load();
 
-    // ?snippet=1 → structure preview + usage (never the full file)
+    // ?snippet=1 → 5 random articles drawn from the first 100 (never the full file)
     if (snippet !== undefined) {
+      const pool = articles.slice(0, 100);
+      const sample = [];
+      while (sample.length < 5 && pool.length) {
+        sample.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
       return res.json({
         meta: {
           total : articles.length,
           note  : "the full file is not exposed — pull articles by _id instead",
         },
-        sample: articles[0],
+        sample,
         usage : [
           "GET /api/articles?id=86099",
           "GET /api/articles?id=86099&field=_titulo",
