@@ -43,17 +43,17 @@ let currentPage = 0;
 let isLoading = false;
 let hasMore = true;
 let postsPerPage = 10;
-let lastId = null;
+let lastPos = null;
 
 function postsToLoad() {
     return searchMode ? searchResults : archiveArticles;
 }
 
 // ── API calls ──
-async function fetchBlock(beforeId) {
+async function fetchBlock(afterPos) {
     var url = new URL("/api/archive", window.location.origin);
     url.searchParams.set("limit", String(postsPerPage));
-    if (beforeId != null) url.searchParams.set("before", String(beforeId));
+    if (afterPos != null) url.searchParams.set("after", String(afterPos));
     var res = await fetch(url);
     if (!res.ok) throw new Error("Server error " + res.status);
     return res.json();
@@ -276,12 +276,12 @@ async function loadMorePosts() {
             currentPage++;
             if (currentPage * postsPerPage >= searchResults.length) hasMore = false;
         } else {
-            var data = await fetchBlock(lastId);
+            var data = await fetchBlock(lastPos);
             archiveArticles.push.apply(archiveArticles, data.articles);
             var start = currentPage * postsPerPage;
             loadPostsBatch(start, data.articles.length);
             currentPage++;
-            lastId = data.nextBefore;
+            lastPos = data.nextAfter;
             hasMore = data.hasMore;
         }
         if (!hasMore) showNoMorePosts(true);
@@ -323,7 +323,7 @@ function resetPosts() {
     hasMore = true;
     showNoMorePosts(false);
     showLoading(false);
-    if (!searchMode) { archiveArticles = []; lastId = null; }
+    if (!searchMode) { archiveArticles = []; lastPos = null; }
     loadMorePosts();
 }
 

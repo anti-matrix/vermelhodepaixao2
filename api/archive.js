@@ -1,7 +1,7 @@
 /**
  * api/archive.js — Public archive API, Postgres-backed.
  *
- *   GET /api/archive?before=<id>&limit=<n>   block of articles, _id DESC (newest first)
+ *   GET /api/archive?after=<pos>&limit=<n>   block of articles, file order (most recent first)
  *   GET /api/archive?id=<id>                 single article
  *   GET /api/archive?q=<text>                search _titulo / _conteudo / _autor
  */
@@ -43,7 +43,7 @@ async function handler(req, res) {
       const { rows } = await getPool().query(
         `SELECT * FROM materias
          WHERE _titulo ILIKE $1 OR _conteudo ILIKE $1 OR _autor ILIKE $1
-         ORDER BY _id DESC
+         ORDER BY _fileord ASC
          LIMIT ${SEARCH_LIMIT}`,
         [like]
       );
@@ -51,16 +51,17 @@ async function handler(req, res) {
     }
 
     const limit = Math.min(int(q.limit, 10), MAX_LIMIT);
-    const before = q.before != null ? int(q.before, 0) : null;
-    const params = [];
+    const after = q.after != null ? Math.max(0, Number(q.after)) : 0;
+    const params = [limit + 1];
     let where = "";
-    if (before) {
-      params.push(before);
-      where = "WHERE _id < $1";
+    if (after > 0) {
+      params.push(after);
+      where = "WHERE _fileord > $2";
+    } else {
+      where = "WHERE _fileord >= 0";
     }
-    params.push(limit + 1);
     const { rows } = await getPool().query(
-      `SELECT * FROM materias ${where} ORDER BY _id DESC LIMIT $${params.length}`,
+      `SELECT * FROM materias ${where} ORDER BY _fileord ASC LIMIT $1`,
       params
     );
     const hasMore = rows.length > limit;
@@ -68,7 +69,7 @@ async function handler(req, res) {
     return res.json({
       articles : block,
       hasMore,
-      nextBefore: block.length ? block[block.length - 1]._id : null,
+      nextAfter: block.length ? block[block.length - 1]._fileord : null,
     });
   } catch (err) {
     console.error("[api/archive] Error:", err);
