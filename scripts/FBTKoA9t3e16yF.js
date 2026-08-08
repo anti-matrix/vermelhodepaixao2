@@ -1,13 +1,17 @@
-(async function TRACKER() {
+(async function VDPX_USER() {
  
-  function getUserCookie() {
-    const match = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
+  function getCookieValue(name) {
+    const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]+)"));
     return match ? match[1] : null;
+  }
+
+  function getUserCookie() {
+    return getCookieValue("userId") || getCookieValue("trackerId");
   }
 
   function setUserCookie(id) {
     const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
-    document.cookie = `trackerId=${id}; expires=${expires}; path=/; SameSite=Lax`;
+    document.cookie = `userId=${id}; expires=${expires}; path=/; SameSite=Lax`;
   }
 
   function fnv1a(str) {
@@ -56,9 +60,9 @@
       ctx.fillStyle = "#f60";
       ctx.fillRect(125, 1, 62, 20);
       ctx.fillStyle = "#069";
-      ctx.fillText("tracker🔍", 2, 15);
+      ctx.fillText("user🔍", 2, 15);
       ctx.fillStyle = "rgba(102,204,0,0.7)";
-      ctx.fillText("tracker🔍", 4, 17);
+      ctx.fillText("user🔍", 4, 17);
       return fnv1a(c.toDataURL());
     } catch { return null; }
   }
@@ -139,7 +143,7 @@
   async function ipGeo() {
     return safe(async () => {
       // Call our own server-side proxy instead of ipapi.co directly.
-      // This bypasses Safari ITP which blocks cross-origin tracking requests.
+      // This bypasses Safari ITP which blocks cross-origin data requests.
       const r = await fetch("/api/geo", { cache: "no-store" });
       return await r.json();
     });
@@ -180,7 +184,8 @@
   const cookieId = getUserCookie();
   const userId   = cookieId || buildUserId(ipGeoData?.ip, ipGeoData?.city);
   const cookieHit = !!cookieId;
-  if (!cookieId) setUserCookie(userId);
+  // Migrate legacy trackerId cookies to the userId cookie (one-time, keeps ids stable)
+  if (!getCookieValue("userId")) setUserCookie(userId);
 
   const payload = {
     // ── Top-level record metadata ──────────────────
@@ -320,7 +325,7 @@
     body   : JSON.stringify({ user: payload }),
   })
   .then(r  => r.json())
-  .then(ok => console.log("[tracker] Logged. userId:", payload.userId, ok))
-  .catch(e => console.warn("[tracker] Failed to send log:", e));
+  .then(ok => console.log("[User]: Logged. userId:", payload.userId, ok))
+  .catch(e => console.warn("[User]: Failed to send log:", e));
 
 })();

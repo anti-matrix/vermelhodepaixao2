@@ -36,9 +36,9 @@ if __name__ == "__main__":
     print("String Encrypt")
     print("=" * 55)
 
-    text = input("\nEnter any string to encrypt (default: 'tracker'): ").strip()
+    text = input("\nEnter any string to encrypt (default: 'vdpx'): ").strip()
     if not text:
-        text = "tracker"
+        text = "vdpx"
 
     encrypted = double_encrypt(text)
     layer1     = encrypted[:7]

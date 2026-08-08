@@ -65,9 +65,9 @@ async function main() {
   let plaintext = args.find(a => !a.startsWith("-"));
   if (!plaintext) {
     const rl = createInterface({ input: stdin, output: stdout });
-    plaintext = (await rl.question("Plaintext (leave empty for default 'tracker'): ")).trim();
+    plaintext = (await rl.question("Plaintext (leave empty for default 'vdpx'): ")).trim();
     rl.close();
-    if (!plaintext) plaintext = "tracker";
+    if (!plaintext) plaintext = "vdpx";
   }
 
   printKey(plaintext, doubleEncrypt(plaintext));

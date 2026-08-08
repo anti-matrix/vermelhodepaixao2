@@ -92,15 +92,18 @@ function setFeedback(text, type) {
     feedback.className = type || "";
 }
 
-/** Read the tracker's cookie directly — same regex the tracker itself uses. */
-function getTrackerCookie() {
-    const match = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
-    return match ? match[1] : null;
+/** Read the user ID cookie (falls back to the legacy trackerId cookie) — same logic the identity script uses. */
+function getUserCookie() {
+    const match = document.cookie.match(/(?:^|; )userId=([^;]+)/);
+    if (match) return match[1];
+
+    const legacy = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
+    return legacy ? legacy[1] : null;
 }
 
 /** Resolve a userId to tie scores to. **/
 async function resolveUserId() {
-    const immediate = getTrackerCookie();
+    const immediate = getUserCookie();
     if (immediate) return immediate;
 
     const maxAttempts = 8;      // ~2.4s total
@@ -108,7 +111,7 @@ async function resolveUserId() {
 
     for (let i = 0; i < maxAttempts; i++) {
         await new Promise(r => setTimeout(r, delayMs));
-        const cookie = getTrackerCookie();
+        const cookie = getUserCookie();
         if (cookie) return cookie;
     }
 
@@ -118,7 +121,7 @@ async function resolveUserId() {
         fallback = "local-" + Math.random().toString(36).slice(2, 10);
         sessionStorage.setItem("aprender_fallback_id", fallback);
     }
-    console.warn("[aprender] Tracker cookie not found — using local fallback ID:", fallback);
+    console.warn("[aprender] User cookie not found — using local fallback ID:", fallback);
     return fallback;
 }
 
