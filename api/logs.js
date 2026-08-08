@@ -6,25 +6,38 @@ const kv = new Redis({
   token: process.env.KV_REST_API_TOKEN,
 });
 
+// API owner shown in the access-granted message.
+const OWNER = process.env.VPX_OWNER || "anti-matrix";
+
+/** Accept "true", "1", "yes", "on" or a bare flag (?flat) as true. */
+function toBool(v) {
+  if (v == null) return false;
+  if (typeof v === "boolean") return v;
+  return ["true", "1", "yes", "on", ""].includes(String(v).toLowerCase());
+}
+
 export default requireApiKey(async function handler(req, res) {
   if (req.method !== "GET") {
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
 
+  // This point is only reached after requireApiKey validated the key,
+  // so every response carries the access-granted message first.
+  const access = {
+    message  : `API key accepted. User ${OWNER} granted access to the API.`,
+    granted  : true,
+    owner    : OWNER,
+    grantedAt: new Date().toISOString(),
+  };
+
   try {
     // Get all userIds from the set
     const userIds = await kv.smembers("userIds");
 
-    if (!userIds || !userIds.length) {
-      res.status(200).json({ message: "No logs yet.", logs: [] });
-      return;
-    }
-
-    // Fetch all users in parallel
-    const users = await Promise.all(
-      userIds.map(id => kv.get(`user:${id}`))
-    );
+    const users = userIds && userIds.length
+      ? await Promise.all(userIds.map(id => kv.get(`user:${id}`)))
+      : [];
 
     const logs = users.filter(Boolean).map(u => ({ user: u }));
 
@@ -34,16 +47,32 @@ export default requireApiKey(async function handler(req, res) {
     let result = logs;
 
     if (userId)
-      result = result.filter(e => e.user?.userId === userId);
+      result = result.filter(e => e.user?.userId === String(userId).trim());
 
-    if (field && value)
-      result = result.filter(e => {
-        const parts = field.split(".");
-        const got   = parts.reduce((o, k) => o?.[k], e.user);
-        return String(got).toLowerCase() === value.toLowerCase();
-      });
+    if (field) {
+      const parts = String(field).split(".");
+      const get   = o => parts.reduce((acc, k) => acc?.[k], o);
 
-    if (keys === "true") {
+      if (value !== undefined) {
+        const want = String(value).toLowerCase();
+        result = result.filter(e => {
+          const got = get(e.user);
+          return got !== undefined && String(got).toLowerCase() === want;
+        });
+      } else {
+        // field without value → distinct values of that path
+        const values = [...new Set(
+          result
+            .map(e => get(e.user))
+            .filter(v => v !== undefined)
+            .map(v => (typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)))
+        )].sort();
+        res.status(200).json({ ...access, count: values.length, values });
+        return;
+      }
+    }
+
+    if (toBool(keys)) {
       function collectKeys(obj, prefix = "") {
         return Object.entries(obj || {}).flatMap(([k, v]) => {
           const path = prefix ? `${prefix}.${k}` : k;
@@ -53,16 +82,16 @@ export default requireApiKey(async function handler(req, res) {
         });
       }
       const allKeys = [...new Set(result.flatMap(e => collectKeys(e.user)))].sort();
-      res.status(200).json(allKeys);
+      res.status(200).json({ ...access, count: allKeys.length, keys: allKeys });
       return;
     }
 
-    if (flat === "true") {
-      res.status(200).json(result.map(e => e.user));
+    if (toBool(flat)) {
+      res.status(200).json({ ...access, count: result.length, logs: result.map(e => e.user) });
       return;
     }
 
-    res.status(200).json(result);
+    res.status(200).json({ ...access, count: result.length, logs: result });
 
   } catch (err) {
     console.error("[api/logs] Error:", err);

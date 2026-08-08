@@ -37,7 +37,7 @@ function printKey(plaintext, key) {
   console.log("");
   console.log("Deploy steps:");
   console.log("  1. Vercel > Settings > Environment Variables > VPX_API_KEY = <key>");
-  console.log("  2. Redeploy so api/seeandtype.js picks it up");
+  console.log("  2. Redeploy so api/logs.js picks it up");
 }
 
 async function main() {
