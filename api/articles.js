@@ -1,7 +1,7 @@
 /**
  * api/articles.js — Public developer API for the article database.
  *
- * DEVTOOL-level auth (VPX_DEVTOOL_KEYS env var). The full
+ * DEVTOOL-level auth (VPX_DEVTOOLS_KEYS env var). The full
  * api_materias.json is never exposed — articles are pulled by _id instead:
  *
  *   GET /api/articles?snippet=1                        structure preview + usage
@@ -119,7 +119,7 @@ export default async function router(req, res) {
     const keys = devToolKeys();
     const probe = req.query.probe;
     return res.json({
-      devtoolKeysEnvSet : Boolean(process.env.VPX_DEVTOOL_KEYS),
+      devtoolKeysEnvSet : Boolean(process.env.VPX_DEVTOOLS_KEYS),
       devtoolKeyCount   : keys.length,
       probeMatches      : probe != null ? keys.includes(String(probe)) : undefined,
     });
