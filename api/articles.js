@@ -43,6 +43,8 @@ const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
 const SEARCH_LIMIT = 100;
 const DISTINCT_LIMIT = 5000;
+const FIELD_CAPS = { _conteudo: 10, _id: 100 };
+const capFor = field => FIELD_CAPS[field] ?? SEARCH_LIMIT;
 
 async function handler(req, res) {
   try {
@@ -89,12 +91,13 @@ async function handler(req, res) {
         const v = a[field];
         if (v != null && String(v).toLowerCase().includes(needle)) found.push(a);
       }
+      const cap = capFor(String(field));
       return res.json({
-        field : String(query.field),
-        q     : String(query.q),
-        count : Math.min(found.length, SEARCH_LIMIT),
-        total : found.length,
-        articles: found.slice(0, SEARCH_LIMIT),
+        field    : String(query.field),
+        q        : String(query.q),
+        count    : Math.min(found.length, cap),
+        total    : found.length,
+        articles : found.slice(0, cap),
       });
     }
 
@@ -115,12 +118,27 @@ async function handler(req, res) {
         const v = a[field];
         if (v != null) seen.add(v);
       }
-      const distinct = [...seen].sort((x, y) => String(x).localeCompare(String(y)));
+      const distinct = [...seen];
+      if (FIELD_CAPS[field] === undefined) distinct.sort((x, y) => String(x).localeCompare(String(y)));
+      let list = distinct;
+      if (FIELD_CAPS[field] !== undefined) {
+        // _id: 100 random values drawn from the first 5000
+        if (field === "_id") {
+          const pool = distinct.slice(0, 5000);
+          list = [];
+          while (list.length < 100 && pool.length) {
+            list.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+          }
+        } else {
+          // other capped fields: first N in file order
+          list = distinct.slice(0, FIELD_CAPS[field]);
+        }
+      }
       return res.json({
         field    : String(field),
-        count    : Math.min(distinct.length, DISTINCT_LIMIT),
+        count    : list.length,
         total    : distinct.length,
-        distinct : distinct.slice(0, DISTINCT_LIMIT),
+        distinct : list,
       });
     }
 
