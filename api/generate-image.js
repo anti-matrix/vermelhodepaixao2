@@ -1,11 +1,3 @@
-/**
- * api/generate-image.js — Server-side Cloudflare Workers AI proxy
- * Exposed at: POST /api/generate-image
- *
- * Body: { prompt: "a cat", style: "realista" | "desenho" | "animacao" }
- * Returns: { base64, mimeType, style, prompt }
- */
-
 const CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
 const STYLE_PROMPTS = {
