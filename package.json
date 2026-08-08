@@ -11,8 +11,9 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@upstash/redis": "^1.37.0",
     "live-server": "^1.2.2",
-    "@upstash/redis": "^1.37.0"
+    "pg": "^8.23.0"
   },
   "engines": {
     "node": ">=18"

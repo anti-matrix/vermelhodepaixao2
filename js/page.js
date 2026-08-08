@@ -206,26 +206,25 @@ function initializeDisqus(postId) {
 }
 
 // Find and display post by ID
-function loadPostById(postId) {
+async function loadPostById(postId) {
     if (!postId) {
         showError(ErrorMsgs.error404);
         return;
     }
-    
-    // Convert postId to number if it's a string
-    const numericId = parseInt(postId);
+    var numericId = parseInt(postId);
     if (isNaN(numericId)) {
         showError(ErrorMsgs.error404);
         return;
     }
-    
-    // Find the post
-    const post = x.find(item => item._id === numericId);
-    
-    if (post) {
+    try {
+        var url = new URL("/api/archive", window.location.origin);
+        url.searchParams.set("id", String(numericId));
+        var res = await fetch(url);
+        if (!res.ok) { showError(ErrorMsgs.error404); return; }
+        var post = await res.json();
+        if (!post || !post._id) { showError(ErrorMsgs.error404); return; }
         console.log('Post encontrado:', post._id, post._titulo);
-        
-        const artigo = {
+        var artigo = {
             id: post._id,
             titulo: post._titulo,
             content: post._conteudo,
@@ -236,13 +235,10 @@ function loadPostById(postId) {
             imgwth: post._imgwth,
             imghgt: post._imghgt
         };
-        
         createPostView(artigo);
-        
-        // Hide any error alerts
         alert.classList.add("hidden_");
-    } else {
-        console.log('Post não encontrado para ID:', postId);
+    } catch (e) {
+        console.error("Erro ao carregar artigo:", e);
         showError(ErrorMsgs.error404);
     }
 }
@@ -316,14 +312,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // ── page.html: normal article loading ────────────────────────
     console.log('Carregando artigo com ID:', idValueUrl);
-    
-    if (typeof x !== 'undefined' && Array.isArray(x)) {
-        console.log(`Base de dados carregada: ${x.length} artigos disponíveis`);
-        loadPostById(idValueUrl);
-    } else {
-        console.error('Erro: Array de artigos (x) não carregado');
-        showError('Erro ao carregar os artigos. Por favor, recarregue a página.');
-    }
+    loadPostById(idValueUrl);
 });
 
 // Handle search form submission

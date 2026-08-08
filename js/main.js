@@ -1,7 +1,7 @@
 // Configuration
 const vp_width = window.innerWidth;
 const addElement = (f, c) => { f.appendChild(c); };
-const ErrorMsgs = { search_noresult: 'Sua pesquisa não trouxe resultados.' };
+const ErrorMsgs = { search_noresult: 'Sua pesquisa n&#227;o trouxe resultados.' };
 const pageUrl = "page.html?id=";
 
 // DOM Elements
@@ -35,7 +35,39 @@ if (vp_width > 768) {
     alert.classList.add('mt-3');
 }
 
-// Helper function to add image if available
+// ── State (API-backed) ──
+let archiveArticles = [];
+let searchResults = [];
+let searchMode = false;
+let currentPage = 0;
+let isLoading = false;
+let hasMore = true;
+let postsPerPage = 10;
+let lastId = null;
+
+function postsToLoad() {
+    return searchMode ? searchResults : archiveArticles;
+}
+
+// ── API calls ──
+async function fetchBlock(beforeId) {
+    var url = new URL("/api/archive", window.location.origin);
+    url.searchParams.set("limit", String(postsPerPage));
+    if (beforeId != null) url.searchParams.set("before", String(beforeId));
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("Server error " + res.status);
+    return res.json();
+}
+
+async function fetchSearch(term) {
+    var url = new URL("/api/archive", window.location.origin);
+    url.searchParams.set("q", term);
+    var res = await fetch(url);
+    if (!res.ok) throw new Error("Server error " + res.status);
+    return res.json();
+}
+
+// ── Render helpers ──
 function addImageIfAvailable(artigo, container) {
     if (artigo.imgsrc && artigo.imgsrc !== 'None') {
         try {
@@ -57,88 +89,59 @@ function addImageIfAvailable(artigo, container) {
     }
 }
 
-// Helper function to extract YouTube video ID
 function extractYouTubeVideoId(url) {
     if (!url) return null;
-    
-    const patterns = [
+    var patterns = [
         /(?:youtube\.com\/embed\/)([^?&]+)/,
         /(?:youtu\.be\/)([^?&]+)/,
         /(?:youtube\.com\/watch\?v=)([^?&]+)/,
         /(?:youtube\.com\/v\/)([^?&]+)/,
         /(?:youtube\.com\/embed\/)([^?&]+)/
     ];
-    
-    for (const pattern of patterns) {
-        const match = url.match(pattern);
+    for (var i = 0; i < patterns.length; i++) {
+        var match = url.match(patterns[i]);
         if (match) return match[1];
     }
-    
     return null;
 }
 
-// Helper function to create proper YouTube embed URL
-function createYouTubeEmbedUrl(videoId, options = {}) {
+function createYouTubeEmbedUrl(videoId, options) {
     if (!videoId) return null;
-    
-    let embedUrl = `https://www.youtube.com/embed/${videoId}`;
-    const params = [];
-    
+    options = options || {};
+    var embedUrl = 'https://www.youtube.com/embed/' + videoId;
+    var params = [];
     if (options.autoplay) params.push('autoplay=1');
     if (options.loop) params.push('loop=1');
     if (options.controls === false) params.push('controls=0');
     if (options.modestbranding) params.push('modestbranding=1');
-    
-    if (params.length > 0) {
-        embedUrl += '?' + params.join('&');
-    }
-    
+    if (params.length > 0) embedUrl += '?' + params.join('&');
     return embedUrl;
 }
 
-// Create the video embed for a post
 function createVideoEmbed(videosrc, videowth, videohgt, title) {
     if (!videosrc || videosrc === 'None') return null;
-    
-    // Check if it's a YouTube URL
-    const videoId = extractYouTubeVideoId(videosrc);
-    
+    var videoId = extractYouTubeVideoId(videosrc);
     if (videoId) {
-        // Create YouTube embed URL with proper parameters
-        const embedUrl = createYouTubeEmbedUrl(videoId, {
-            modestbranding: true,
-            controls: true,
-            autoplay: false
-        });
-        
-        const videoContainer = document.createElement("div");
+        var embedUrl = createYouTubeEmbedUrl(videoId, { modestbranding: true, controls: true, autoplay: false });
+        var videoContainer = document.createElement("div");
         videoContainer.setAttribute("class", "embed-responsive embed-responsive-16by9 mt-2 mb-2");
-        
-        const iframe = document.createElement("iframe");
+        var iframe = document.createElement("iframe");
         iframe.setAttribute("class", "embed-responsive-item");
         iframe.setAttribute("src", embedUrl);
         iframe.setAttribute("title", title);
         iframe.setAttribute("frameborder", "0");
         iframe.setAttribute("allowfullscreen", "");
         iframe.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
-        
-        // Set responsive width/height
         iframe.setAttribute("width", "100%");
         iframe.setAttribute("height", "100%");
-        
         videoContainer.appendChild(iframe);
         return videoContainer;
     }
-    
-    // Unsupported video source
     return null;
 }
 
-// Create a single post card
 function createPostCard(artigo) {
     var divmain = document.getElementById("_artigos");
-    
-    // Create card container
     var divcards = document.createElement("div");
     divcards.setAttribute("class", card_attr[0]);
     var id_attr = "card_" + artigo.id;
@@ -146,92 +149,52 @@ function createPostCard(artigo) {
     for (j = 1; j < card_attr.length; j++) {
         divcards.classList.add(card_attr[j]);
     }
-    
-    // Card header with title
     var cardheader = document.createElement("div");
     cardheader.setAttribute("class", "card-header");
-    
     var h5title = document.createElement("h5");
     h5title.setAttribute("class", "card-title");
-    
     var link_title = document.createElement("a");
     link_title.setAttribute("class", "link-danger");
     link_title.setAttribute("href", pageUrl + artigo.id);
     link_title.setAttribute("title", artigo.titulo);
-    
     var ctitle = document.createTextNode(
-        artigo.titulo.length > 100 ? 
-        artigo.titulo.substring(0, 100) + "..." : 
-        artigo.titulo
+        artigo.titulo.length > 100 ? artigo.titulo.substring(0, 100) + "..." : artigo.titulo
     );
-    
-    // Card body with content
     var divcontent = document.createElement("div");
     divcontent.setAttribute("class", "card-body");
-    
     var textcontent = document.createTextNode(artigo.content);
-    
-    // Card footer with metadata
     var cardfooter = document.createElement("footer");
     cardfooter.setAttribute("class", "card-footer text-muted");
-    
     var divrow = document.createElement("div");
     divrow.setAttribute("class", "row");
-    
     var divcol = document.createElement("div");
     divcol.setAttribute("class", "col");
-    
     var divcol2 = document.createElement("div");
     divcol2.setAttribute("class", "col");
-    
     var spandate = document.createElement("span");
     spandate.setAttribute("id", "date_");
     var contentdate = document.createTextNode(artigo.data);
-    
     var spantime = document.createElement("span");
     spantime.setAttribute("id", "time_");
     spantime.setAttribute("class", "ms-1");
     var contenttime = document.createTextNode(artigo.hora);
-    
     var divauthor = document.createElement("div");
     divauthor.setAttribute("class", "text-end");
     var spanauthor = document.createElement("span");
     spanauthor.setAttribute("id", "author_");
     var contentauthor = document.createTextNode(artigo.author);
-    
-    // Assemble the card
     addElement(divmain, divcards);
     addElement(divcards, cardheader);
     addElement(cardheader, h5title);
     addElement(h5title, link_title);
     addElement(link_title, ctitle);
-    
-    // Add video if available (priority over image)
     if (artigo.videosrc && artigo.videosrc !== 'None' && artigo.videosrc !== '') {
         try {
-            const videoEmbed = createVideoEmbed(
-                artigo.videosrc,
-                artigo.videowth,
-                artigo.videohgt,
-                artigo.titulo.substring(0, 50)
-            );
-            
-            if (videoEmbed) {
-                addElement(divcards, videoEmbed);
-            } else {
-                // Fall back to image if video creation fails
-                addImageIfAvailable(artigo, divcards);
-            }
-        } catch (e) {
-            console.log("Error loading video:", e);
-            // Fall back to image if video fails
-            addImageIfAvailable(artigo, divcards);
-        }
-    } else {
-        // Add image if available (only if no video)
-        addImageIfAvailable(artigo, divcards);
-    }
-    
+            var videoEmbed = createVideoEmbed(artigo.videosrc, artigo.videowth, artigo.videohgt, artigo.titulo.substring(0, 50));
+            if (videoEmbed) { addElement(divcards, videoEmbed); }
+            else { addImageIfAvailable(artigo, divcards); }
+        } catch (e) { console.log("Error loading video:", e); addImageIfAvailable(artigo, divcards); }
+    } else { addImageIfAvailable(artigo, divcards); }
     addElement(divcards, divcontent);
     addElement(divcontent, textcontent);
     addElement(divcards, cardfooter);
@@ -245,217 +208,154 @@ function createPostCard(artigo) {
     addElement(divcol2, divauthor);
     addElement(divauthor, spanauthor);
     addElement(spanauthor, contentauthor);
-    
     return divcards;
 }
 
-// Load a batch of posts
 function loadPostsBatch(startIndex, batchSize) {
-    const postsContainer = document.getElementById("_artigos");
-    const postsToLoad = filteredPosts || x;
-    
-    const endIndex = Math.min(startIndex + batchSize, postsToLoad.length);
-    
-    for (let i = startIndex; i < endIndex; i++) {
-        const artigo = {
-            id: postsToLoad[i]._id,
-            titulo: postsToLoad[i]._titulo,
-            content: postsToLoad[i]._conteudo,
-            data: postsToLoad[i]._data,
-            hora: postsToLoad[i]._hora,
-            author: postsToLoad[i]._autor,
-            imgsrc: postsToLoad[i]._imgsrc,
-            imgwth: postsToLoad[i]._imgwth,
-            imghgt: postsToLoad[i]._imghgt,
-            videosrc: postsToLoad[i]._videosrc || 'None',
-            videowth: postsToLoad[i]._videowth || 'None',
-            videohgt: postsToLoad[i]._videohgt || 'None'
+    var list = postsToLoad();
+    var endIndex = Math.min(startIndex + batchSize, list.length);
+    for (var i = startIndex; i < endIndex; i++) {
+        var p = list[i];
+        var artigo = {
+            id: p._id,
+            titulo: p._titulo,
+            content: p._conteudo,
+            data: p._data,
+            hora: p._hora,
+            author: p._autor,
+            imgsrc: p._imgsrc,
+            imgwth: p._imgwth,
+            imghgt: p._imghgt,
+            videosrc: p._videosrc || 'None',
+            videowth: p._videowth || 'None',
+            videohgt: p._videohgt || 'None'
         };
-        
         createPostCard(artigo);
     }
-    
     return endIndex;
 }
 
-// Show/hide loading indicator
+// ── Loading indicators ──
 function showLoading(show) {
-    const loading = document.getElementById("loadingIndicator");
-    const noMore = document.getElementById("noMorePosts");
-    
-    if (show) {
-        loading.classList.remove("hidden_");
-        noMore.classList.add("hidden_");
-    } else {
-        loading.classList.add("hidden_");
-    }
+    var loading = document.getElementById("loadingIndicator");
+    var noMore = document.getElementById("noMorePosts");
+    if (show) { loading.classList.remove("hidden_"); noMore.classList.add("hidden_"); }
+    else { loading.classList.add("hidden_"); }
 }
 
-// Show/hide the "no more posts" message
 function showNoMorePosts(show) {
-    const noMore = document.getElementById("noMorePosts");
-    const loading = document.getElementById("loadingIndicator");
-    
-    if (show) {
-        noMore.classList.remove("hidden_");
-        loading.classList.add("hidden_");
-    } else {
-        noMore.classList.add("hidden_");
-    }
+    var noMore = document.getElementById("noMorePosts");
+    var loading = document.getElementById("loadingIndicator");
+    if (show) { noMore.classList.remove("hidden_"); loading.classList.add("hidden_"); }
+    else { noMore.classList.add("hidden_"); }
 }
 
-// Check if we need to load more posts
+// ── Infinite scroll + search ──
 function checkScroll() {
-    if (isLoading || !hasMore) return;
-    
-    const postsToLoad = filteredPosts || x;
-    const scrollPosition = window.innerHeight + window.scrollY;
-    const pageHeight = document.documentElement.scrollHeight;
-    const threshold = 500; // pixels from bottom
-    
-    if (scrollPosition >= pageHeight - threshold) {
-        if (currentPage * postsPerPage < postsToLoad.length) {
-            loadMorePosts();
-        } else {
-            hasMore = false;
-            showNoMorePosts(true);
-        }
+    if (isLoading) return;
+    var list = postsToLoad();
+    if (searchMode && currentPage * postsPerPage >= list.length) {
+        hasMore = false;
+        showNoMorePosts(true);
+        return;
     }
+    if (!hasMore) { showNoMorePosts(true); return; }
+    var scrollPosition = window.innerHeight + window.scrollY;
+    var pageHeight = document.documentElement.scrollHeight;
+    if (scrollPosition >= pageHeight - 500) loadMorePosts();
 }
 
-// Load more posts
-function loadMorePosts() {
+async function loadMorePosts() {
     if (isLoading) return;
-    
     isLoading = true;
     showLoading(true);
-    
-    setTimeout(() => {
-        const postsToLoad = filteredPosts || x;
-        const startIndex = currentPage * postsPerPage;
-        
-        if (startIndex < postsToLoad.length) {
-            const endIndex = loadPostsBatch(startIndex, postsPerPage);
+    try {
+        if (searchMode) {
+            var start = currentPage * postsPerPage;
+            loadPostsBatch(start, postsPerPage);
             currentPage++;
-            
-            // Update hasMore flag
-            if (endIndex >= postsToLoad.length) {
-                hasMore = false;
-                showNoMorePosts(true);
-            } else {
-                showLoading(false);
-            }
+            if (currentPage * postsPerPage >= searchResults.length) hasMore = false;
         } else {
-            hasMore = false;
-            showNoMorePosts(true);
+            var data = await fetchBlock(lastId);
+            archiveArticles.push.apply(archiveArticles, data.articles);
+            var start = currentPage * postsPerPage;
+            loadPostsBatch(start, data.articles.length);
+            currentPage++;
+            lastId = data.nextBefore;
+            hasMore = data.hasMore;
         }
-        
-        isLoading = false;
-    }, 300);
+        if (!hasMore) showNoMorePosts(true);
+        else showLoading(false);
+    } catch (e) {
+        console.error("Erro ao carregar artigos:", e);
+        alert.classList.remove("hidden_");
+        alert_span_msg.innerHTML = ErrorMsgs.search_noresult;
+    } finally { isLoading = false; }
 }
 
-// Perform search
-function performSearch(searchTerm) {
+async function performSearch(searchTerm) {
     if (!searchTerm || searchTerm.trim() === '') {
-        // Clear search
-        filteredPosts = null;
+        searchMode = false;
+        searchResults = [];
         resetPosts();
         return;
     }
-    
-    const searchLower = searchTerm.toLowerCase();
-    filteredPosts = x.filter(post => {
-        return post._titulo.toLowerCase().includes(searchLower) ||
-               post._conteudo.toLowerCase().includes(searchLower) ||
-               post._autor.toLowerCase().includes(searchLower);
-    });
-    
-    resetPosts();
-    
-    // Show no results message
-    if (filteredPosts.length === 0) {
+    try {
+        var data = await fetchSearch(searchTerm.trim());
+        searchResults = data.articles || [];
+        searchMode = true;
+        resetPosts();
+        if (searchResults.length === 0) {
+            alert.classList.remove("hidden_");
+            alert_span_msg.innerHTML = ErrorMsgs.search_noresult;
+        } else { alert.classList.add("hidden_"); }
+    } catch (e) {
+        console.error("Erro na busca:", e);
         alert.classList.remove("hidden_");
         alert_span_msg.innerHTML = ErrorMsgs.search_noresult;
-    } else {
-        alert.classList.add("hidden_");
     }
 }
 
-// Reset posts and reload from beginning
 function resetPosts() {
-    const postsContainer = document.getElementById("_artigos");
-    postsContainer.innerHTML = '';
-    
+    document.getElementById("_artigos").innerHTML = '';
     currentPage = 0;
     isLoading = false;
     hasMore = true;
-    
     showNoMorePosts(false);
     showLoading(false);
-    loadMorePosts(); // Load first batch
+    if (!searchMode) { archiveArticles = []; lastId = null; }
+    loadMorePosts();
 }
 
-// Initialize search from URL
 function initSearchFromUrl() {
     if (query_string && query_string !== "?" && query_string !== "?search=") {
-        const params = new URLSearchParams(query_string);
-        const searchValue = params.get('search');
-        
-        if (searchValue) {
-            isearch.value = searchValue;
-            performSearch(searchValue);
-        } else {
-            // Initial load
-            resetPosts();
-        }
-    } else {
-        // Initial load
-        resetPosts();
-    }
+        var params = new URLSearchParams(query_string);
+        var searchValue = params.get('search');
+        if (searchValue) { isearch.value = searchValue; performSearch(searchValue); }
+        else { resetPosts(); }
+    } else { resetPosts(); }
 }
 
-// Debounced scroll handler
-let scrollTimeout;
+var scrollTimeout;
 function debouncedCheckScroll() {
     clearTimeout(scrollTimeout);
     scrollTimeout = setTimeout(checkScroll, 100);
 }
 
-// Initialize everything when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    // Set up event listeners
     window.addEventListener('scroll', debouncedCheckScroll);
-    
-    // Search form handler
-    const searchForm = document.getElementById('searchForm');
+    var searchForm = document.getElementById('searchForm');
     if (searchForm) {
         searchForm.addEventListener('submit', function(e) {
             e.preventDefault();
             performSearch(isearch.value);
-            
-            // Update URL without reloading
-            const url = new URL(window.location);
-            if (isearch.value.trim()) {
-                url.searchParams.set('search', isearch.value);
-            } else {
-                url.searchParams.delete('search');
-            }
+            var url = new URL(window.location);
+            if (isearch.value.trim()) { url.searchParams.set('search', isearch.value); }
+            else { url.searchParams.delete('search'); }
             window.history.pushState({}, '', url);
         });
     }
-    
-    // Initial load
-    if (typeof x !== 'undefined' && Array.isArray(x)) {
-        console.log(`Loaded ${x.length} posts`);
-        initSearchFromUrl();
-    } else {
-        console.error('Posts array (x) not found or not an array');
-        document.getElementById("_artigos").innerHTML = 
-            '<div class="alert alert-danger w-50 mx-auto mt-4">Erro ao carregar os artigos.</div>';
-    }
-});
-
-// Handle browser back/forward buttons
-window.addEventListener('popstate', function() {
     initSearchFromUrl();
 });
+
+window.addEventListener('popstate', function() { initSearchFromUrl(); });

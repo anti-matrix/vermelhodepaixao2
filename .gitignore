@@ -1,0 +1,6 @@
+# Local secrets — never commit these
+.env
+*.local
+
+# Dependencies
+node_modules/
