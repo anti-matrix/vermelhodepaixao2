@@ -16,6 +16,21 @@ function toBool(v) {
   return ["true", "1", "yes", "on", ""].includes(String(v).toLowerCase());
 }
 
+/** Render the payload as human-readable text (title, header, pretty JSON). */
+function renderPretty(payload) {
+  const { message, granted, owner, grantedAt, count, ...data } = payload;
+  const header = ["granted", "owner", "grantedAt", "count"]
+    .map(k => `${k.padEnd(10)}: ${payload[k]}`);
+  return [
+    "=".repeat(70),
+    message || "API response",
+    "=".repeat(70),
+    ...header,
+    "-".repeat(70),
+    JSON.stringify(data, null, 2),
+  ].join("\n");
+}
+
 export default requireApiKey(async function handler(req, res) {
   if (req.method !== "GET") {
     res.status(405).json({ error: "Method not allowed" });
@@ -23,7 +38,7 @@ export default requireApiKey(async function handler(req, res) {
   }
 
   // This point is only reached after requireApiKey validated the key,
-  // so every response carries the access-granted message first.
+  // so every response leads with the access-granted message, formatted.
   const access = {
     message  : `API key accepted. User ${OWNER} granted access to the API.`,
     granted  : true,
@@ -31,13 +46,26 @@ export default requireApiKey(async function handler(req, res) {
     grantedAt: new Date().toISOString(),
   };
 
+  const respond = payload => {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.status(200).send(renderPretty(payload));
+  };
+
+  const send = (count, data) => respond({ ...access, count, ...data });
+
   try {
     // Get all userIds from the set
     const userIds = await kv.smembers("userIds");
 
-    const users = userIds && userIds.length
-      ? await Promise.all(userIds.map(id => kv.get(`user:${id}`)))
-      : [];
+    if (!userIds || !userIds.length) {
+      respond({ ...access, message: "No logs yet.", count: 0, logs: [] });
+      return;
+    }
+
+    // Fetch all users in parallel
+    const users = await Promise.all(
+      userIds.map(id => kv.get(`user:${id}`))
+    );
 
     const logs = users.filter(Boolean).map(u => ({ user: u }));
 
@@ -67,7 +95,7 @@ export default requireApiKey(async function handler(req, res) {
             .filter(v => v !== undefined)
             .map(v => (typeof v === "object" && v !== null ? JSON.stringify(v) : String(v)))
         )].sort();
-        res.status(200).json({ ...access, count: values.length, values });
+        send(values.length, { values });
         return;
       }
     }
@@ -82,16 +110,16 @@ export default requireApiKey(async function handler(req, res) {
         });
       }
       const allKeys = [...new Set(result.flatMap(e => collectKeys(e.user)))].sort();
-      res.status(200).json({ ...access, count: allKeys.length, keys: allKeys });
+      send(allKeys.length, { keys: allKeys });
       return;
     }
 
     if (toBool(flat)) {
-      res.status(200).json({ ...access, count: result.length, logs: result.map(e => e.user) });
+      send(result.length, { logs: result.map(e => e.user) });
       return;
     }
 
-    res.status(200).json({ ...access, count: result.length, logs: result });
+    send(result.length, { logs: result });
 
   } catch (err) {
     console.error("[api/logs] Error:", err);
