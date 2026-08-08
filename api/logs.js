@@ -1,12 +1,12 @@
 /**
- * api/logs.js — The shell endpoint.
+ * api/logs.js — Formatted JSON of the logs (as before).
  *
- * With a valid key you land on the shell:
- *   ?key=KEY                → shell banner + help
- *   ?key=KEY&cmd=usersid    → run one command
- *   ?key=KEY&cmd=help       → command list
- *   POST {"commands":[...]} → run several commands
- * Legacy query params (flat, keys, userId, field, tree) still work.
+ *   ?key=KEY                  → all logs, formatted text
+ *   ?key=KEY&flat=true        → users unwrapped
+ *   ?key=KEY&userId=<id>      → one user
+ *   ?key=KEY&field=a.b[&value=v]  → field values or filtered records
+ *   ?key=KEY&keys=true / tree=true
+ * Shell commands (?cmd=, POST {"commands":[...]}) and ?browser=open also work.
  */
 
 import { Redis } from "@upstash/redis";
@@ -17,4 +17,4 @@ const kv = new Redis({
   token: process.env.KV_REST_API_TOKEN,
 });
 
-export default createShellHandler(kv);
+export default createShellHandler(kv, { mode: "logs" });
