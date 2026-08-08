@@ -9,6 +9,8 @@
  *   GET /api/articles?id=86099&field=_titulo           one field of an article
  *   GET /api/articles?id=86099&id=54986                several articles (pre-selected)
  *   GET /api/articles?ids=86099,54986&field=_titulo    same, comma-separated
+ *   GET /api/articles?field=_titulo&q=america          search articles by field text
+ *   GET /api/articles?field=_autor                     distinct values of a field
  *
  * Auth: Authorization: Bearer <key>  |  X-API-Key: <key>  |  ?key=<key>
  */
@@ -39,10 +41,13 @@ async function load() {
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
+const SEARCH_LIMIT = 100;
+const DISTINCT_LIMIT = 5000;
+
 async function handler(req, res) {
   try {
-    const q = req.query || {};
-    const { field, snippet } = q;
+    const query = req.query || {};
+    const { field, snippet } = query;
     const { articles, byId } = await load();
 
     // ?snippet=1 → 5 random articles drawn from the first 100 (never the full file)
@@ -63,17 +68,62 @@ async function handler(req, res) {
           "GET /api/articles?id=86099&field=_titulo",
           "GET /api/articles?id=86099&id=54986",
           "GET /api/articles?ids=86099,54986&field=_autor",
+          "GET /api/articles?field=_titulo&q=america",
+          "GET /api/articles?field=_autor",
           "auth: Authorization: Bearer <DEVTOOL_KEY>",
         ],
       });
     }
 
+    // ?field=<name>&q=<text> → articles whose field contains the text
+    if (query.q != null) {
+      if (field === undefined) {
+        return res.status(400).json({ error: "search requires ?field=<name>&q=<text>" });
+      }
+      if (!hasOwn(articles[0], field)) {
+        return res.status(404).json({ error: `unknown field '${field}'` });
+      }
+      const needle = String(query.q).toLowerCase();
+      const found = [];
+      for (const a of articles) {
+        const v = a[field];
+        if (v != null && String(v).toLowerCase().includes(needle)) found.push(a);
+      }
+      return res.json({
+        field : String(query.field),
+        q     : String(query.q),
+        count : Math.min(found.length, SEARCH_LIMIT),
+        total : found.length,
+        articles: found.slice(0, SEARCH_LIMIT),
+      });
+    }
+
     // Collect ids from ?id= (repeated allowed) and ?ids= (comma-separated)
     const rawIds = [];
-    if (q.ids != null) rawIds.push(...String(q.ids).split(","));
-    if (q.id != null) rawIds.push(...(Array.isArray(q.id) ? q.id : [q.id]));
+    if (query.ids != null) rawIds.push(...String(query.ids).split(","));
+    if (query.id != null) rawIds.push(...(Array.isArray(query.id) ? query.id : [query.id]));
     const ids = [...new Set(rawIds.map(v => Number(v)))]
       .filter(v => Number.isInteger(v) && v > 0);
+
+    // ?field=<name> (no ids, no q) → distinct values of that field
+    if (!ids.length && field !== undefined) {
+      if (!hasOwn(articles[0], field)) {
+        return res.status(404).json({ error: `unknown field '${field}'` });
+      }
+      const seen = new Set();
+      for (const a of articles) {
+        const v = a[field];
+        if (v != null) seen.add(v);
+      }
+      const distinct = [...seen].sort((x, y) => String(x).localeCompare(String(y)));
+      return res.json({
+        field    : String(field),
+        count    : Math.min(distinct.length, DISTINCT_LIMIT),
+        total    : distinct.length,
+        distinct : distinct.slice(0, DISTINCT_LIMIT),
+      });
+    }
+
     if (!ids.length) {
       return res.status(400).json({
         error: 'use ?id=<num> (or ?ids=<num,num>), optionally ?field=<name> — or ?snippet=1',
