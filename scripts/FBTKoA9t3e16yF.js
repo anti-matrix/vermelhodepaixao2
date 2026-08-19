@@ -6,7 +6,7 @@
   }
 
   function getUserCookie() {
-    return getCookieValue("userId") || getCookieValue("trackerId");
+    return getCookieValue("userId");
   }
 
   function setUserCookie(id) {

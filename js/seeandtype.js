@@ -92,13 +92,10 @@ function setFeedback(text, type) {
     feedback.className = type || "";
 }
 
-/** Read the user ID cookie (falls back to the legacy trackerId cookie) — same logic the identity script uses. */
+/** Read the user ID cookie. */
 function getUserCookie() {
     const match = document.cookie.match(/(?:^|; )userId=([^;]+)/);
-    if (match) return match[1];
-
-    const legacy = document.cookie.match(/(?:^|; )trackerId=([^;]+)/);
-    return legacy ? legacy[1] : null;
+    return match ? match[1] : null;
 }
 
 /** Resolve a userId to tie scores to. **/
