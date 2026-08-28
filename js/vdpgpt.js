@@ -11,8 +11,7 @@ const ErrorMsgs = {
 const pageUrl = "xpage.html?id=";
 
 // API Configuration
-const API_ENDPOINT = 'https://vermelhodepaixaox.onrender.com/api/generate';
-const LOCAL_API_ENDPOINT = 'http://localhost:5000/api/generate'; // Alternative localhost
+const API_ENDPOINT = '/api/generate-text'; // Vercel serverless (Cloudflare Workers AI + Neon corpus)
 
 // DOM Elements
 var isearch = document.getElementById("isearch");
@@ -505,6 +504,48 @@ function resetPosts() {
     loadMorePosts();
 }
 
+// ==================== ARTICLE IMAGE GENERATION ====================
+
+// Derive a concise image prompt from a generated article (title first, then content).
+function deriveImagePrompt(article) {
+    const titulo = (article._titulo || '').replace(/["']/g, '').trim();
+    const conteudo = (article._conteudo || '').trim();
+
+    let prompt = titulo;
+    if (!prompt && conteudo) prompt = conteudo.replace(/\s+/g, ' ').slice(0, 120);
+
+    if (!prompt) return null;
+    if (prompt.length > 200) prompt = prompt.slice(0, 200);
+    return prompt;
+}
+
+// News/sports articles use the photorealistic style from See & Type's style map.
+function deriveImageStyle(article) {
+    return 'realista';
+}
+
+// Fetch a generated article image through the same /api/generate-image proxy
+// used by See & Type, with the same bounded 502 retry strategy (5 attempts, 0.5s backoff).
+async function fetchArticleImage(prompt, style) {
+    const MAX_RETRIES = 5;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const res = await fetch("/api/generate-image", {
+            method : "POST",
+            headers: { "Content-Type": "application/json" },
+            body   : JSON.stringify({ prompt, style }),
+        });
+
+        if (res.ok) return res.json();
+
+        if (res.status === 502 && attempt < MAX_RETRIES) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+        }
+        throw new Error("Falha ao gerar imagem do artigo");
+    }
+}
+
 // Generate articles from query
 async function generateArticles(query) {
     
@@ -519,43 +560,21 @@ async function generateArticles(query) {
         // Record start time for client-side measurement
         const clientStartTime = Date.now();
         
-        // Try both endpoints
-        let endpoint = API_ENDPOINT;
-        let response = null;
+        console.log(`🚀 Iniciando geração de 3 artigos...`);
+        console.log(`   Query: "${query}"`);
+        console.log(`   Endpoint: ${API_ENDPOINT}`);
+        console.log(`   Contagem solicitada: 3 artigos`);
         
-        try {
-            console.log(`🚀 Iniciando geração de 3 artigos...`);
-            console.log(`   Query: "${query}"`);
-            console.log(`   Endpoint: ${endpoint}`);
-            console.log(`   Timeout threshold do servidor: 25s`);
-            console.log(`   Contagem solicitada: 3 artigos`);
-            
-            response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    query: query,
-                    count: 3  // Request 3 articles at once
-                })
-            });
-        } catch (e) {
-            // Try local endpoint
-            endpoint = LOCAL_API_ENDPOINT;
-            console.log(`   Tentando endpoint alternativo: ${endpoint}`);
-            
-            response = await fetch(endpoint, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    query: query,
-                    count: 3  // Request 3 articles at once
-                })
-            });
-        }
+        const response = await fetch(API_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                query: query,
+                count: 3  // Request 3 articles at once
+            })
+        });
         
         // Calculate client-side time
         const clientEndTime = Date.now();
@@ -592,13 +611,16 @@ async function generateArticles(query) {
             console.log(`   Quantidade de artigos gerados: ${data.articles.length}`);
             console.log(`   Modelo final usado: ${data.model_used}`);
             console.log(`   Tempo total da requisição: ${clientTotalTime}ms`);
-            console.log(`   Timeout threshold do servidor: 25s`);
             console.log(`   Status HTTP: 200 OK\n`);
             
             let displayedCount = 0;
 
-            // Display each article one at a time
-            data.articles.forEach((article, index) => {
+            // Display each article one at a time. Images are generated through
+            // the same /api/generate-image proxy used by See & Type (Cloudflare
+            // Workers AI / Flux), with the same bounded 502 retry strategy.
+            for (let index = 0; index < data.articles.length; index++) {
+                const article = data.articles[index];
+
                 console.log(`\n🖼️ DEBUG Article ${index + 1} Image Info:`);
                 console.log(`   Title: ${article._titulo?.substring(0, 50)}...`);
                 console.log(`   _imgsrc exists: ${!!article._imgsrc}`);
@@ -607,44 +629,65 @@ async function generateArticles(query) {
                 console.log(`   _imgwth: ${article._imgwth}`);
                 console.log(`   _imghgt: ${article._imghgt}`);
                 console.log(`   Is base64: ${article._imgsrc?.startsWith('data:image/') || false}`);
-                
-                // Add a small delay between displaying each article
-                setTimeout(() => {
-                    // Extract generation info from the article metadata
-                    const generationInfo = {
-                        model: article._model || data.model_used,
-                        responseTime: article._response_time,
-                        clientTime: clientTotalTime
-                    };
-                    
-                    // Try to display the article (might skip if invalid)
-                    displaySingleGeneratedArticle(article, index, data.articles.length, generationInfo);
-                    
-                    // If article was displayed, increment counter
-                    if (!article._titulo.toLowerCase().includes('artigo gerado')) {
-                        displayedCount++;
-                    }
-                    
-                    // If this is the last article, show final summary
-                    if (index === data.articles.length - 1) {
-                        setTimeout(() => {
-                            console.log(`🎉 GERAÇÃO COMPLETA!`);
-                            console.log(`   Total de artigos recebidos: ${data.articles.length}`);
-                            console.log(`   Artigos exibidos: ${displayedCount}`);
-                            console.log(`   Artigos ignorados: ${data.articles.length - displayedCount}`);
-                            console.log(`   Modelo final: ${data.model_used}`);
-                            console.log(`   Tempo total: ${clientTotalTime}ms`);
-                            console.log(`   Timeout threshold: 25s`);
-                            console.log(`   Status: 200 OK`);
-                            
-                            if (displayedCount === 0) {
-                                showAlert('Nenhum artigo válido foi gerado. Tente novamente.', 'warning');
+
+                // Generate an image for articles that arrived without one,
+                // reusing the exact request/response contract of See & Type.
+                if (!article._imgsrc || article._imgsrc === 'None') {
+                    const prompt = deriveImagePrompt(article);
+                    const style = deriveImageStyle(article);
+
+                    if (prompt) {
+                        try {
+                            const img = await fetchArticleImage(prompt, style);
+                            if (img && img.base64) {
+                                article._imgsrc = `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}`;
+                                article._imgwth = article._imgwth || '780';
+                                article._imghgt = article._imghgt || '720';
+                                console.log(`   Imagem gerada via /api/generate-image (${style})`);
                             }
-                        }, 500);
+                        } catch (e) {
+                            console.warn(`   Falha ao gerar imagem do artigo:`, e);
+                        }
                     }
-                }, index * 300); // 300ms delay between displaying each article
-            });
-            
+                }
+
+                // Extract generation info from the article metadata
+                const generationInfo = {
+                    model: article._model || data.model_used,
+                    responseTime: article._response_time,
+                    clientTime: clientTotalTime
+                };
+
+                // Try to display the article (might skip if invalid)
+                displaySingleGeneratedArticle(article, index, data.articles.length, generationInfo);
+
+                // If article was displayed, increment counter
+                if (!article._titulo.toLowerCase().includes('artigo gerado')) {
+                    displayedCount++;
+                }
+
+                // If this is the last article, show final summary
+                if (index === data.articles.length - 1) {
+                    setTimeout(() => {
+                        console.log(`🎉 GERAÇÃO COMPLETA!`);
+                        console.log(`   Total de artigos recebidos: ${data.articles.length}`);
+                        console.log(`   Artigos exibidos: ${displayedCount}`);
+                        console.log(`   Artigos ignorados: ${data.articles.length - displayedCount}`);
+                        console.log(`   Modelo final: ${data.model_used}`);
+                        console.log(`   Tempo total: ${clientTotalTime}ms`);
+                        console.log(`   Status: 200 OK`);
+
+                        if (displayedCount === 0) {
+                            showAlert('Nenhum artigo válido foi gerado. Tente novamente.', 'warning');
+                        }
+                    }, 500);
+                }
+
+                // 300ms delay between displaying each article (visual effect)
+                if (index < data.articles.length - 1) {
+                    await new Promise(r => setTimeout(r, 300));
+                }
+            }
         } else {
             showGenerationStatus(false);
             console.error(`❌ Falha na geração: ${data.error || ErrorMsgs.generation_error}`);
@@ -656,8 +699,7 @@ async function generateArticles(query) {
         
         if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
             console.error('   Servidor de geração não está respondendo');
-            console.error('   Certifique-se de que o article_generator.py está rodando com --web');
-            showAlert('Servidor de geração não está respondendo. Certifique-se de que o article_generator.py está rodando com --web', 'error');
+            showAlert('Servidor de geração não está respondendo. Tente novamente.', 'error');
         } else {
             console.error(`   Detalhes do erro: ${error.message}`);
             showAlert(ErrorMsgs.generation_error, 'error');

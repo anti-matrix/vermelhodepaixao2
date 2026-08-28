@@ -5,7 +5,8 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "live-server"
+    "start": "live-server",
+    "test": "node scripts/generate-text.test.mjs"
   },
   "keywords": [],
   "author": "",

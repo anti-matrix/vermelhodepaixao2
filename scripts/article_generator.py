@@ -9,8 +9,6 @@ import re
 from groq import Groq
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import requests
-import base64
 import urllib.parse
 import os
 
@@ -22,7 +20,7 @@ class ArticleGenerator:
     MAX_EXAMPLES = 80
     MIN_EXAMPLES = 5
 
-    def __init__(self, api_key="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"):
+    def __init__(self, api_key=None):
         # ═══════════════════════════════════════════════════════
         # SEMPRE INICIALIZAR ATRIBUTOS CRÍTICOS PRIMEIRO
         # ═══════════════════════════════════════════════════════
@@ -50,7 +48,6 @@ class ArticleGenerator:
         now = datetime.now()
         self.article_mindate = now.strftime("%d, %m, %Y")
         self.api_key = api_key
-        self.freepik_api_key = "FPSX2a0b7c19ee152bde00b37a38038b394d"
         
         # Get script directory for file operations
         self.script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -860,112 +857,6 @@ Situação atual (2026): Competindo na Série D do Campeonato Brasileiro."""
         
         return article
     
-    def generate_image_for_article(self, titulo, conteudo):
-        print(f"   Creating image prompt...")
-        
-        try:
-            groq_prompt = f"""You are an expert at creating detailed image prompts for AI image generation.
-
-Given this Brazilian football article about América Futebol Clube (RN), create a detailed, vivid image prompt based on the following article's title and content.
-
-Article Title: {titulo}
-Article Content: {conteudo[:500]}
-
-Generate ONLY the image prompt, nothing else. Make it vivid and detailed."""
-            
-            response = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert image prompt engineer for sports photography."
-                    },
-                    {
-                        "role": "user",
-                        "content": groq_prompt
-                    }
-                ],
-                temperature=0.8,
-                max_tokens=200,
-                top_p=0.9
-            )
-            
-            image_prompt = response.choices[0].message.content.strip()
-            image_prompt = image_prompt.replace('"', '').replace("'", '').strip()
-            
-        except Exception as e:
-            print(f"   Error creating prompt: {e}")
-            combined = f"{titulo} {conteudo[:200]}".lower()
-            
-            if any(word in combined for word in ['gol', 'goal', 'comemoração']):
-                image_prompt = "football goal celebration, América FC red and white colors, Brazilian football stadium, dynamic action, photorealistic"
-            elif any(word in combined for word in ['treino', 'treinamento']):
-                image_prompt = "football training session, América FC red and white colors, Brazilian football stadium, dynamic action, photorealistic"
-            elif any(word in combined for word in ['torcida', 'torcedor', 'fans']):
-                image_prompt = "passionate football fans in stadium, América FC red and white colors, Brazilian football stadium, crowd atmosphere, photorealistic"
-            elif any(word in combined for word in ['vitória', 'campeão']):
-                image_prompt = "victory celebration, América FC red and white colors, Brazilian football stadium, trophy celebration, photorealistic"
-            elif any(word in combined for word in ['jogo', 'partida', 'match']):
-                image_prompt = "football match action, América FC red and white colors, Brazilian football stadium, night game, photorealistic"
-            elif any(word in combined for word in ['arena', 'estádio']):
-                image_prompt = "modern football stadium, América FC red and white colors, aerial view, photorealistic"
-            else:
-                image_prompt = "professional football scene, América FC red and white colors, Brazilian football stadium, dynamic action, photorealistic"
-        
-        print(f"   Prompt: {image_prompt[:80]}...")
-        print(f"   Generating image with Freepik API...")
-        
-        freepik_result = self.try_freepik(image_prompt)
-        if freepik_result:
-            print(f"   SUCCESS with Freepik!")
-            return freepik_result
-        
-        print("   Image generation failed - saving article without image")
-        return None
-    
-    def try_freepik(self, image_prompt):
-        try:
-            print(f"   Calling CORRECT Freepik API endpoint...")
-            
-            url = "https://api.freepik.com/v1/ai/text-to-image"
-            
-            headers = {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'x-freepik-api-key': self.freepik_api_key
-            }
-            
-            payload = {
-                "prompt": image_prompt,
-                "image": {
-                    "size": "widescreen_16_9"
-                },
-                "num_images": 1,
-                "filter_nsfw": True
-            }
-            
-            response = requests.post(url, headers=headers, json=payload, timeout=60)
-            print(f"   Response status: {response.status_code}")
-            
-            if response.status_code == 200:
-                result = response.json()
-                if 'data' in result and len(result['data']) > 0:
-                    base64_data = result['data'][0]['base64']
-                    
-                    return {
-                        '_imgsrc': f"data:image/jpeg;base64,{base64_data}",
-                        '_imgwth': '780',
-                        '_imghgt': '720'
-                    }
-                else:
-                    print(f"   No image data in response.")
-            else:
-                print(f"   API error {response.status_code}: {response.text[:200]}")
-                
-        except Exception as e:
-            print(f"   Freepik API call failed: {str(e)}")
-            
-        return None
     
     def generate_multiple_articles(self, count=5, topic=None):
         # Ensure client is initialized
@@ -1001,18 +892,8 @@ Generate ONLY the image prompt, nothing else. Make it vivid and detailed."""
             article = self.generate_article(topic=article_topic, max_retries=len(self.available_models))
             
             if article:
-                print(f"   Generating image for: {article['_titulo'][:50]}...")
-                image_data = self.generate_image_for_article(
-                    titulo=article['_titulo'], 
-                    conteudo=article['_conteudo']
-                )
-                
-                if image_data:
-                    article.update(image_data)
-                    print(f"   Image generated successfully!")
-                else:
-                    print(f"   Image generation failed, saving article without image")
-                
+                # Article images are generated client-side through the Vercel
+                # /api/generate-image proxy used by See & Type (see js/vdpgpt.js).
                 articles.append(article)
                 successful += 1
             else:
@@ -1305,7 +1186,7 @@ def get_generator():
         
         try:
             generator_instance = ArticleGenerator(
-                api_key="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"
+                api_key=os.environ.get("GROQ_API_KEY")
             )
             
             # Note: We don't initialize the Groq client here
@@ -1473,8 +1354,8 @@ def debug_api():
         'flask_running': True,
         'generator_exists': generator_instance is not None,
         'deployment': 'Render.com',
-        'hardcoded_api_key': True,
-        'api_key_present': bool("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")
+        'hardcoded_api_key': False,
+        'api_key_present': bool(os.environ.get("GROQ_API_KEY"))
     }
     
     if generator_instance:
