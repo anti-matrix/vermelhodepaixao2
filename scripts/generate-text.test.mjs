@@ -67,7 +67,7 @@ ok("query cap constant exists", () => {
   // (We test the constant value indirectly by truncating an oversized query
   // through buildMessages and confirming the topic substring is still present.)
   const huge = "A".repeat(1000);
-  const msgs = buildMessages(huge, [{ title: "t", content: "c" }], { avgTitle: 50, avgContent: 500 });
+  const msgs = buildMessages(huge, { stats: { avgTitle: 50, avgContent: 500, avgWords: 100, avgSentences: 10 }, exemplars: [{ title: "t", content: "c" }] });
   // buildMessages interpolates the query — after the handler caps it, it'll be ≤ 400 chars.
   // Here we just confirm the call doesn't blow up with huge input.
   assert.equal(msgs.length, 2);
@@ -85,6 +85,18 @@ ok("content truncation", () => {
   assert.equal(r.content.length, 1800);
 });
 
+ok("IMAGE_PROMPT extraction", () => {
+  const r = parseArticle("TÍTULO: Gol de placa\nCONTEÚDO: Jogador marcou.\nIMAGE_PROMPT: football player scoring a goal");
+  assert.equal(r.title, "Gol de placa");
+  assert.equal(r.content, "Jogador marcou.");
+  assert.equal(r.imagePrompt, "football player scoring a goal");
+});
+
+ok("missing IMAGE_PROMPT defaults to empty", () => {
+  const r = parseArticle("TÍTULO: Jogo\nCONTEÚDO: Texto.");
+  assert.equal(r.imagePrompt, "");
+});
+
 console.log("computeStats:");
 ok("averages", () => {
   const stats = computeStats([
@@ -100,23 +112,36 @@ ok("empty records", () => {
   assert.equal(stats.avgContent, 0);
 });
 
+ok("averages with words and sentences", () => {
+  const stats = computeStats([
+    { title: "aaaa", content: "bbbb bbbb bbbb. cccc cccc!" },
+  ]);
+  assert.equal(stats.avgTitle, 4);
+  assert.equal(stats.avgContent, 26);
+  assert.equal(stats.avgWords, 5);
+  assert.equal(stats.avgSentences, 2);
+});
+
 console.log("buildMessages:");
 ok("includes topic, corpus and output format", () => {
   const msgs = buildMessages(
     "jogo contra o Abc",
-    [{ title: "Titulo exemplo", content: "Conteudo de exemplo." }],
-    { avgTitle: 50, avgContent: 800 }
+    {
+      stats: { avgTitle: 50, avgContent: 800, avgWords: 120, avgSentences: 30 },
+      exemplars: [{ title: "Titulo exemplo", content: "Conteudo de exemplo." }],
+    }
   );
   assert.equal(msgs.length, 2);
   assert.equal(msgs[0].role, "system");
   assert.equal(msgs[1].role, "user");
   assert.match(msgs[1].content, /jogo contra o Abc/);
-  assert.match(msgs[1].content, /Titulo exemplo/);
-  assert.match(msgs[1].content, /Conteudo de exemplo/);
+  assert.match(msgs[0].content, /Titulo exemplo/);
+  assert.match(msgs[0].content, /Conteudo de exemplo/);
   assert.match(msgs[1].content, /TÍTULO:/);
   assert.match(msgs[1].content, /CONTEÚDO:/);
-  assert.match(msgs[1].content, /50 caracteres/);   // avg title char count surfaced
-  assert.match(msgs[1].content, /800 caracteres/);  // avg content char count surfaced
+  assert.match(msgs[1].content, /IMAGE_PROMPT/);
+  assert.match(msgs[1].content, /50 caracteres/);
+  assert.match(msgs[1].content, /800 caracteres/);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

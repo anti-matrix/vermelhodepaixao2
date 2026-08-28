@@ -3,6 +3,9 @@
   "functions": {
     "api/generate-text.js": {
       "maxDuration": 120
+    },
+    "api/corpus.js": {
+      "maxDuration": 30
     }
   }
 }

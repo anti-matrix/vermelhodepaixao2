@@ -1,7 +1,7 @@
 /**
  * api/generate-text.js — AI article generation, server-side, Cloudflare Workers AI.
  *
- *   POST /api/generate-text   { query: string, count?: number }
+ *   POST /api/generate-text   { query: string, count?: number, corpus?: CorpusProfile }
  *     -> { success, articles: [{ _id, _titulo, _conteudo, _data, _hora, _autor,
  *                                 _imgsrc, _imgwth, _imghgt, _videosrc, _videowth,
  *                                 _videohgt, _model, _response_time, ... }],
@@ -15,21 +15,22 @@
  */
 
 import { query, end } from "../lib/db.js";
+import {
+  discoverColumns,
+  sampleCorpus,
+  computeStats,
+  TABLE,
+  TITLE_COLUMNS,
+  CONTENT_COLUMNS,
+} from "../lib/corpus.js";
+
+// Re-export computeStats for backward compat with tests.
+export { computeStats };
 
 // Multilingual instruction model (supports Portuguese) on Workers AI.
 const CF_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
-// Allowlisted table and column variants (ordered by preference). The real
-// corpus table uses underscore Portuguese columns, but we tolerate the common
-// title/content aliases. Identifiers are only ever interpolated from these
-// allowlists — never from user input.
-const TABLE = "materias";
-const TITLE_COLUMNS   = ["_titulo", "titulo", "_title", "title"];
-const CONTENT_COLUMNS = ["_conteudo", "conteudo", "_content", "content"];
-
-const TARGET_RECORDS        = 20;   // corpus size for the style-only prompt
 const MIN_RECORDS           = 3;    // graceful insufficient-data threshold
-const MAX_SAMPLE_ATTEMPTS   = 5;    // bounded random sampling attempts
 const MAX_ARTICLES          = 3;    // server-side cap on generated articles
 const MAX_TITLE_CHARS       = 160;  // truncate titles
 const MAX_CONTENT_CHARS     = 1800; // truncate generated content (1.5× the 1200-char target)
@@ -38,135 +39,6 @@ const MAX_GEN_RETRIES       = 3;    // retries on malformed model output
 const CF_MAX_TOKENS         = 1024; // align with ~1200-char content target + title overhead
 const MAX_QUERY_CHARS       = 400;  // cap topic input before prompt construction
 const DEFAULT_AUTHOR        = "Sérgio Fraiman";
-
-async function discoverColumns() {
-  const { rows } = await query(
-    `SELECT column_name FROM information_schema.columns
-     WHERE table_name = $1 AND table_schema = ANY(current_schemas(false))`,
-    [TABLE]
-  );
-  return new Set(rows.map((r) => r.column_name));
-}
-
-/**
- * Draw up to TARGET_RECORDS valid records (non-empty title AND content) using a
- * bounded number of random sampling queries. Returns everything actually found.
- */
-export async function sampleCorpus(titleCol, contentCol) {
-  const { rows: countRows } = await query(
-    `SELECT count(*)::int AS n FROM ${TABLE}
-     WHERE ${titleCol} IS NOT NULL AND ${titleCol} <> ''
-       AND ${contentCol} IS NOT NULL AND ${contentCol} <> ''`,
-    []
-  );
-  const validCount = countRows[0].n;
-  if (validCount === 0) return { records: [], validCount: 0 };
-
-  const seen = new Set();
-  const records = [];
-
-  // Probability-based sampling: each row is independently included with
-  // probability p, so the scan short-circuits at LIMIT without a full-table
-  // sort. With p = min(1, 2 * TARGET / validCount), we expect ~2× the needed
-  // rows on average — enough headroom for dedup while staying O(TARGET/p).
-  const p = Math.min(1, (TARGET_RECORDS * 2) / validCount);
-
-  for (
-    let attempt = 0;
-    attempt < MAX_SAMPLE_ATTEMPTS && records.length < TARGET_RECORDS;
-    attempt++
-  ) {
-    const { rows } = await query(
-      `SELECT ${titleCol} AS title, ${contentCol} AS content
-       FROM ${TABLE}
-       WHERE ${titleCol} IS NOT NULL AND ${titleCol} <> ''
-         AND ${contentCol} IS NOT NULL AND ${contentCol} <> ''
-         AND random() < $1
-       LIMIT $2`,
-      [p, TARGET_RECORDS]
-    );
-
-    for (const r of rows) {
-      const title   = String(r.title ?? "").replace(/\s+/g, " ").trim();
-      const content = String(r.content ?? "").trim();
-      if (!title || !content) continue;
-      const key = title.toLowerCase().slice(0, 100);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      records.push({ title, content });
-      if (records.length >= TARGET_RECORDS) break;
-    }
-
-    // A short batch means the table is exhausted (fewer valid rows than target).
-    if (rows.length < TARGET_RECORDS) break;
-  }
-
-  return { records: records.slice(0, TARGET_RECORDS), validCount };
-}
-
-/**
- * Separate average character counts (not tokens) for titles and contents.
- */
-export function computeStats(records) {
-  if (!records || !records.length) return { avgTitle: 0, avgContent: 0 };
-  const sumTitle = records.reduce((s, r) => s + String(r.title).length, 0);
-  const sumContent = records.reduce((s, r) => s + String(r.content).length, 0);
-  return {
-    avgTitle:   Math.round(sumTitle / records.length),
-    avgContent: Math.round(sumContent / records.length),
-  };
-}
-
-/**
- * Build the style-only prompt. The corpus (title + content) is used strictly to
- * convey style/tone/structure; it also carries the topic and output requirements.
- */
-export function buildMessages(queryText, records, stats) {
-  const targetTitle = Math.max(40, Math.min(stats.avgTitle || 70, MAX_TITLE_CHARS));
-  const targetContent = Math.max(300, Math.min(stats.avgContent || 900, 1200));
-
-  const examples = records
-    .map((r, i) => {
-      let content = String(r.content).replace(/\s+/g, " ").trim();
-      if (content.length > CORPUS_CONTENT_TRUNCATE) {
-        content = content.slice(0, CORPUS_CONTENT_TRUNCATE) + "…";
-      }
-      return `EXEMPLO ${i + 1} — TÍTULO: ${r.title}\nCONTEÚDO: ${content}`;
-    })
-    .join("\n\n");
-
-  const system = [
-    'Você é o editor do blog esportivo "Vermelho de Paixão", dedicado ao',
-    "América Futebol Clube (RN). Você escreve artigos jornalísticos em português",
-    "brasileiro, com tom direto, apaixonado e informativo, exatamente no estilo",
-    "dos exemplos fornecidos.",
-  ].join(" ");
-
-  const user = [
-    "Abaixo estão EXEMPLOS REAIS de artigos do blog, fornecidos APENAS para você",
-    "aprender o ESTILO, TOM, ESTRUTURA e LINGUAGEM. NÃO copie os fatos nem o",
-    "texto dos exemplos.\n",
-    examples,
-    "",
-    "ESTATÍSTICAS DOS EXEMPLOS (referência de tamanho):",
-    `- Títulos: em média ${stats.avgTitle || targetTitle} caracteres.`,
-    `- Conteúdos: em média ${stats.avgContent || targetContent} caracteres.\n`,
-    `TAREFA: escreva UM novo artigo jornalístico sobre o seguinte tópico: "${queryText}"\n`,
-    "REGRAS:",
-    "1. Replique o estilo, tom e estrutura dos exemplos.",
-    "2. Não copie trechos dos exemplos; crie fatos novos e coerentes com o tópico.",
-    `3. Título com aproximadamente ${targetTitle} caracteres e conteúdo com aproximadamente ${targetContent} caracteres.`,
-    "4. Português brasileiro, sem mencionar que o texto foi gerado por IA.\n",
-    "RESPONDA EXATAMENTE neste formato, sem markdown extra, sem texto antes ou depois:",
-    "TÍTULO: <título do artigo>",
-    "CONTEÚDO: <texto completo do artigo>",
-  ].join("\n");
-
-  return [
-    { role: "system", content: system },
-    { role: "user", content: user },
-  ];
-}
 
 async function callCloudflare(messages) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -206,18 +78,88 @@ async function callCloudflare(messages) {
 }
 
 /**
- * Robustly parse the model output into { title, content }. Accepts the requested
- * "TÍTULO:/CONTEÚDO:" labels (with or without markdown) and falls back to
+ * Build the style-matching prompt. The corpus exemplars are placed in the
+ * system message so the model treats them as authoritative style reference.
+ * The user message carries the topic and output requirements.
+ */
+export function buildMessages(queryText, corpus) {
+  const stats = corpus.stats;
+  const exemplars = corpus.exemplars;
+
+  const targetTitle = Math.max(40, Math.min(stats.avgTitle || 70, MAX_TITLE_CHARS));
+  const targetContent = Math.max(200, Math.min(stats.avgContent || 600, 1200));
+
+  const examples = exemplars
+    .map((r, i) => {
+      let content = String(r.content).replace(/\s+/g, " ").trim();
+      if (content.length > CORPUS_CONTENT_TRUNCATE) {
+        content = content.slice(0, CORPUS_CONTENT_TRUNCATE) + "…";
+      }
+      return `EXEMPLO ${i + 1} — TÍTULO: ${r.title}\nCONTEÚDO: ${content}`;
+    })
+    .join("\n\n");
+
+  const system = [
+    'Você é o editor do blog esportivo "Vermelho de Paixão", dedicado ao futebol brasileiro,',
+    "especialmente o América Futebol Clube (RN).\n\n",
+    "REGRA ABSOLUTA: Seu estilo de escrita deve ser IDÊNTICO ao dos artigos reais do corpus abaixo.",
+    "Replique EXATAMENTE:\n",
+    "- Estruturas gramaticais e sintaxe (incluindo informalidades e coloquialismos)\n",
+    "- Convenções de nomenclatura (nomes de jogadores, times, campeonatos)\n",
+    "- Tom e voz editorial (apaixonado, direto, informativo)\n",
+    "- Tamanho e ritmo das frases\n",
+    "- Erros gramaticais e peculiaridades estilísticas (se presentes nos exemplos)\n",
+    "- Estrutura de parágrafos e transições\n",
+    "- Vocabulário e expressões idiomáticas\n\n",
+    examples,
+  ].join("");
+
+  const user = [
+    "Abaixo estão EXEMPLOS REAIS de artigos do blog, fornecidos APENAS para você",
+    "aprender o ESTILO, TOM, ESTRUTURA e LINGUAGEM. NÃO copie os fatos nem o",
+    "texto dos exemplos.\n",
+    "ESTATÍSTICAS DOS EXEMPLOS (referência de tamanho):",
+    `- Títulos: em média ${stats.avgTitle || targetTitle} caracteres.`,
+    `- Conteúdos: em média ${stats.avgContent || targetContent} caracteres`,
+    `  (~${stats.avgWords || 0} palavras, ~${stats.avgSentences || 0} frases).\n`,
+    `TAREFA: Escreva UM novo artigo jornalístico sobre futebol brasileiro.`,
+    `Tópico: "${queryText}"\n`,
+    "REGRAS:",
+    "1. Replique EXATAMENTE o estilo, tom, estrutura e linguagem dos exemplos do corpus.",
+    "2. NÃO copie trechos dos exemplos; crie fatos novos e coerentes com o tópico.",
+    "3. O artigo deve ser exclusivamente sobre futebol (soccer).",
+    `4. Título com aproximadamente ${targetTitle} caracteres.`,
+    `5. Conteúdo com aproximadamente ${targetContent} caracteres.`,
+    "6. Português brasileiro, sem mencionar que o texto foi gerado por IA.",
+    "7. Forneça um IMAGE_PROMPT em inglês: uma descrição visual breve (1 frase)",
+    "   da cena principal do artigo, sempre relacionada a futebol/soccer.\n",
+    "RESPONDA EXATAMENTE neste formato, sem markdown extra, sem texto antes ou depois:",
+    "TÍTULO: <título do artigo>",
+    "CONTEÚDO: <texto completo do artigo>",
+    "IMAGE_PROMPT: <brief English visual description of the main football scene>",
+  ].join("\n");
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+/**
+ * Robustly parse the model output into { title, content, imagePrompt }. Accepts the requested
+ * "TÍTULO:/CONTEÚDO:/IMAGE_PROMPT:" labels (with or without markdown) and falls back to
  * first-line-title / rest-content for models that ignore the format.
  */
 export function parseArticle(text) {
-  if (!text || typeof text !== "string") return { title: "", content: "" };
+  if (!text || typeof text !== "string") return { title: "", content: "", imagePrompt: "" };
 
   const lines = text.split(/\r?\n/);
   let title = "";
   let content = "";
+  let imagePrompt = "";
   let titleIdx = -1;
   let contentIdx = -1;
+  let imagePromptIdx = -1;
 
   // Label detection requires an explicit colon so a real title that merely
   // begins with the word "Título" is not mistaken for the output label.
@@ -225,6 +167,7 @@ export function parseArticle(text) {
     const cleaned = lines[i].replace(/\*/g, "").trim();
     if (titleIdx === -1 && /^t[ií]tulo\s*:/i.test(cleaned)) titleIdx = i;
     if (contentIdx === -1 && /^conte[uú]do\s*:/i.test(cleaned)) contentIdx = i;
+    if (imagePromptIdx === -1 && /^image[_\s]?prompt\s*:/i.test(cleaned)) imagePromptIdx = i;
   }
 
   // Single-line case: both labels on the same line, e.g. "TÍTULO: X CONTEÚDO: Y".
@@ -263,6 +206,22 @@ export function parseArticle(text) {
     content = [rest, following].filter(Boolean).join("\n").trim();
   }
 
+  if (imagePromptIdx !== -1) {
+    imagePrompt = lines[imagePromptIdx]
+      .replace(/\*/g, "")
+      .replace(/^image[_\s]?prompt\s*:\s*/i, "")
+      .trim();
+    // Remove the IMAGE_PROMPT line from content if it got included
+    // Content was built from lines after contentIdx; remove any trailing IMAGE_PROMPT line.
+    if (content) {
+      content = content
+        .split(/\r?\n/)
+        .filter((l) => !/^image[_\s]?prompt\s*:/i.test(l.replace(/\*/g, "").trim()))
+        .join("\n")
+        .trim();
+    }
+  }
+
   const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
   if (!title && nonEmpty.length) {
     title = nonEmpty[0].replace(/\*/g, "").trim();
@@ -281,19 +240,20 @@ export function parseArticle(text) {
 
   title   = title.replace(/\*\*/g, "").trim().slice(0, MAX_TITLE_CHARS);
   content = content.replace(/\*\*/g, "").trim().slice(0, MAX_CONTENT_CHARS);
-  return { title, content };
+  return { title, content, imagePrompt };
 }
 
 function pad(n) {
   return String(n).padStart(2, "0");
 }
 
-function buildArticle(title, content, responseTime) {
+function buildArticle(title, content, imagePrompt, responseTime) {
   const now = new Date();
   return {
     _id: Math.floor(1000000 + Math.random() * 8999999),
     _titulo: title,
     _conteudo: content,
+    _imagePrompt: imagePrompt,
     _data: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`,
     _hora: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
     _autor: DEFAULT_AUTHOR,
@@ -309,17 +269,17 @@ function buildArticle(title, content, responseTime) {
   };
 }
 
-async function generateOne(queryText, records, stats) {
-  const messages = buildMessages(queryText, records, stats);
+async function generateOne(queryText, corpus) {
+  const messages = buildMessages(queryText, corpus);
 
   for (let attempt = 0; attempt < MAX_GEN_RETRIES; attempt++) {
     const start = Date.now();
     const raw = await callCloudflare(messages);
-    const elapsed = (Date.now() - start) / 1000;
+    const elapsed = (start < Date.now() ? (Date.now() - start) / 1000 : 0);
 
-    const { title, content } = parseArticle(raw);
+    const { title, content, imagePrompt } = parseArticle(raw);
     if (title.length >= 5 && content.length >= 80) {
-      return buildArticle(title, content, elapsed);
+      return buildArticle(title, content, imagePrompt, elapsed);
     }
     console.error(
       `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length})`
@@ -349,32 +309,46 @@ export default async function handler(req, res) {
       ? Math.min(requestedCount, MAX_ARTICLES)
       : 1;
 
-    // 1. Discover the real corpus columns (schema-aware, allowlisted).
-    const columns = await discoverColumns();
-    const titleCol   = TITLE_COLUMNS.find((c) => columns.has(c));
-    const contentCol = CONTENT_COLUMNS.find((c) => columns.has(c));
+    let corpus;
 
-    if (!titleCol || !contentCol) {
-      res.status(200).json({ success: false, error: "Corpus schema not recognized" });
-      return;
+    // Use pre-loaded corpus from the frontend if provided.
+    if (body.corpus && body.corpus.stats && body.corpus.exemplars) {
+      corpus = {
+        stats: body.corpus.stats,
+        exemplars: body.corpus.exemplars.map((e) => ({
+          title: e.titulo || e.title || "",
+          content: e.conteudo || e.content || "",
+        })),
+      };
+    } else {
+      // Fall back to DB sampling.
+      const columns = await discoverColumns();
+      const titleCol   = TITLE_COLUMNS.find((c) => columns.has(c));
+      const contentCol = CONTENT_COLUMNS.find((c) => columns.has(c));
+
+      if (!titleCol || !contentCol) {
+        res.status(200).json({ success: false, error: "Corpus schema not recognized" });
+        return;
+      }
+
+      const { records, validCount } = await sampleCorpus(titleCol, contentCol);
+      if (records.length < MIN_RECORDS) {
+        res.status(200).json({
+          success: false,
+          error: `Dados de corpus insuficientes (${records.length} registros válidos). Não é possível gerar artigos.`,
+        });
+        return;
+      }
+
+      corpus = {
+        stats: computeStats(records),
+        exemplars: records,
+      };
     }
 
-    // 2. Sample up to 20 valid records.
-    const { records, validCount } = await sampleCorpus(titleCol, contentCol);
-    if (records.length < MIN_RECORDS) {
-      res.status(200).json({
-        success: false,
-        error: `Dados de corpus insuficientes (${records.length} registros válidos). Não é possível gerar artigos.`,
-      });
-      return;
-    }
-
-    const stats = computeStats(records);
-
-    // 3. Generate articles (bounded count) — in parallel so the worst case
-    //    is one Cloudflare round-trip, not count × one.
+    // Generate articles in parallel.
     const settled = await Promise.allSettled(
-      Array.from({ length: count }, () => generateOne(queryText, records, stats))
+      Array.from({ length: count }, () => generateOne(queryText, corpus))
     );
     const articles = [];
     for (const r of settled) {
@@ -394,13 +368,12 @@ export default async function handler(req, res) {
       rate_limited_models: [],
       slow_models: [],
       images_generated: 0,
-      corpus: { sampled: records.length, available: validCount },
+      corpus: { sampled: corpus.exemplars.length },
     });
   } catch (err) {
     console.error("[api/generate-text]", err && err.message ? err.message : err);
     res.status(502).json({ success: false, error: "Geração de texto falhou." });
   } finally {
-    // Release the DB pool so serverless invocations don't leak connections.
     try { await end(); } catch (e) { /* already logged inside lib/db.js */ }
   }
 }

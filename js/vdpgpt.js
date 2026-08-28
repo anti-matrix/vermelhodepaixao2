@@ -10,6 +10,22 @@ const ErrorMsgs = {
 };
 const pageUrl = "xpage.html?id=";
 
+var corpusProfile = null;
+
+async function loadCorpus() {
+  try {
+    const res = await fetch('/api/corpus');
+    if (res.ok) {
+      corpusProfile = await res.json();
+      console.log('[VDPx] Corpus loaded:', corpusProfile.stats.sampleSize, 'articles,', corpusProfile.exemplars.length, 'exemplars');
+    } else {
+      console.warn('[VDPx] Failed to load corpus:', res.status);
+    }
+  } catch (e) {
+    console.warn('[VDPx] Corpus load error:', e);
+  }
+}
+
 // API Configuration
 const API_ENDPOINT = '/api/generate-text'; // Vercel serverless (Cloudflare Workers AI + Neon corpus)
 
@@ -526,14 +542,14 @@ function deriveImageStyle(article) {
 
 // Fetch a generated article image through the same /api/generate-image proxy
 // used by See & Type, with the same bounded 502 retry strategy (5 attempts, 0.5s backoff).
-async function fetchArticleImage(prompt, style) {
+async function fetchArticleImage(prompt, style, context) {
     const MAX_RETRIES = 5;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         const res = await fetch("/api/generate-image", {
             method : "POST",
             headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ prompt, style }),
+            body   : JSON.stringify({ prompt, style, context }),
         });
 
         if (res.ok) return res.json();
@@ -572,7 +588,8 @@ async function generateArticles(query) {
             },
             body: JSON.stringify({
                 query: query,
-                count: 3  // Request 3 articles at once
+                count: 3,
+                corpus: corpusProfile || undefined
             })
         });
         
@@ -633,12 +650,18 @@ async function generateArticles(query) {
                 // Generate an image for articles that arrived without one,
                 // reusing the exact request/response contract of See & Type.
                 if (!article._imgsrc || article._imgsrc === 'None') {
-                    const prompt = deriveImagePrompt(article);
-                    const style = deriveImageStyle(article);
+                    // Use the LLM-generated image prompt if available, otherwise fall back to deriveImagePrompt
+                    let prompt = article._imagePrompt || deriveImagePrompt(article);
+                    const style = 'realista'; // always realista for articles
+
+                    // Always ensure football context
+                    if (prompt && !prompt.toLowerCase().includes('football') && !prompt.toLowerCase().includes('soccer') && !prompt.toLowerCase().includes('futebol')) {
+                      prompt = 'football soccer ' + prompt;
+                    }
 
                     if (prompt) {
                         try {
-                            const img = await fetchArticleImage(prompt, style);
+                            const img = await fetchArticleImage(prompt, style, 'article');
                             if (img && img.base64) {
                                 article._imgsrc = `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}`;
                                 article._imgwth = article._imgwth || '780';
@@ -737,7 +760,7 @@ function debouncedCheckScroll() {
 let allArticles = [];
 
 // Initialize everything when DOM is loaded
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', async function() {
     console.log('DOM loaded, initializing...');
     
     // Combine articles from both sources
@@ -827,6 +850,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
+    // Load style corpus for article generation
+    await loadCorpus();
+
     // Initial load
     initSearchFromUrl();
 });

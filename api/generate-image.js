@@ -6,6 +6,11 @@ const STYLE_PROMPTS = {
   animacao: "colorful cartoon illustration, flat vector animation style",
 };
 
+const CONTEXT_SUFFIX = {
+  seeandtype: "Simple, single clear subject centered in frame depicted with absolute precision, plain solid-color background, no text or watermarks, kid-friendly educational illustration for children learning vocabulary.",
+  article: "dynamic sports photography, clear subject in action, Brazilian football soccer, stadium atmosphere, no text or watermarks, editorial sports photograph",
+};
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin",  "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -15,7 +20,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST")   { res.status(405).json({ error: "Method not allowed" }); return; }
 
   try {
-    const { prompt, style } = req.body;
+    const { prompt, style, context } = req.body;
 
     if (!prompt || typeof prompt !== "string") {
       res.status(400).json({ error: "Missing 'prompt'" });
@@ -31,11 +36,9 @@ export default async function handler(req, res) {
     }
 
     const styleDescription = STYLE_PROMPTS[style] || STYLE_PROMPTS.animacao;
+    const suffix = CONTEXT_SUFFIX[context] || CONTEXT_SUFFIX.seeandtype;
 
-    const fullPrompt =
-      `${prompt}, ${styleDescription}. ` +
-      `Simple, single clear subject centered in frame depicted with absolute precision, plain solid-color background, ` +
-      `no text or watermarks, kid-friendly educational illustration for children learning vocabulary.`;
+    const fullPrompt = `${prompt}, ${styleDescription}. ${suffix}`;
 
     const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`;
 
