@@ -5,7 +5,7 @@
  * Run: node scripts/generate-text.test.mjs
  */
 import assert from "node:assert/strict";
-import { parseArticle, computeStats, buildMessages } from "../api/generate-text.js";
+import { parseArticle, computeStats, buildMessages, isRelevant } from "../api/generate-text.js";
 
 let passed = 0;
 function ok(name, fn) {
@@ -76,13 +76,13 @@ ok("query cap constant exists", () => {
 ok("title truncation", () => {
   const long = "A".repeat(300);
   const r = parseArticle(`TÍTULO: ${long}\nCONTEÚDO: corpo`);
-  assert.equal(r.title.length, 160);
+  assert.equal(r.title.length, 100);
 });
 
 ok("content truncation", () => {
   const long = "B".repeat(3000);
   const r = parseArticle(`TÍTULO: t\nCONTEÚDO: ${long}`);
-  assert.equal(r.content.length, 1800);
+  assert.equal(r.content.length, 900);
 });
 
 ok("IMAGE_PROMPT extraction", () => {
@@ -95,6 +95,29 @@ ok("IMAGE_PROMPT extraction", () => {
 ok("missing IMAGE_PROMPT defaults to empty", () => {
   const r = parseArticle("TÍTULO: Jogo\nCONTEÚDO: Texto.");
   assert.equal(r.imagePrompt, "");
+});
+
+console.log("isRelevant:");
+ok("relevant matches query tokens", () => {
+  assert.equal(isRelevant("Abc perde em Natal", "O Abc foi derrotado.", "Abc em Natal"), true);
+});
+
+ok("irrelevant returns false", () => {
+  assert.equal(isRelevant("Flamengo vence clássico", "O Flamengo ganhou.", "Abc rebaixado"), false);
+});
+
+ok("short or stopword-only query is accepted", () => {
+  assert.equal(isRelevant("Qualquer título", "Qualquer conteúdo.", "o a de"), true);
+});
+
+ok("loose relevance accepts shared root/prefix (americanos/americano)", () => {
+  assert.equal(isRelevant("Festa no estádio", "Os americanos festejam o gol.", "americano"), true);
+});
+ok("loose relevance accepts reworded topic via any token match", () => {
+  assert.equal(isRelevant("América fecha contratação", "Novo atacante chega ao Mecão.", "Mecão contrata atacante"), true);
+});
+ok("loose relevance still rejects clearly unrelated output", () => {
+  assert.equal(isRelevant("Flamengo vence clássico", "O Flamengo ganhou.", "Abc rebaixado"), false);
 });
 
 console.log("computeStats:");
@@ -110,6 +133,10 @@ ok("empty records", () => {
   const stats = computeStats([]);
   assert.equal(stats.avgTitle, 0);
   assert.equal(stats.avgContent, 0);
+  assert.equal(stats.medianTitle, 0);
+  assert.equal(stats.medianContent, 0);
+  assert.equal(stats.p80Title, 0);
+  assert.equal(stats.p80Content, 0);
 });
 
 ok("averages with words and sentences", () => {
@@ -120,6 +147,21 @@ ok("averages with words and sentences", () => {
   assert.equal(stats.avgContent, 26);
   assert.equal(stats.avgWords, 5);
   assert.equal(stats.avgSentences, 2);
+});
+
+ok("median and p80 percentiles", () => {
+  const records = [
+    { title: "a", content: "b" },           // 1 / 1
+    { title: "aa", content: "bb" },         // 2 / 2
+    { title: "aaa", content: "bbb" },       // 3 / 3
+    { title: "aaaa", content: "bbbb" },     // 4 / 4
+    { title: "aaaaa", content: "bbbbb" },   // 5 / 5
+  ];
+  const stats = computeStats(records);
+  assert.equal(stats.medianTitle, 3);
+  assert.equal(stats.medianContent, 3);
+  assert.equal(stats.p80Title, 5);
+  assert.equal(stats.p80Content, 5);
 });
 
 console.log("buildMessages:");
@@ -140,8 +182,25 @@ ok("includes topic, corpus and output format", () => {
   assert.match(msgs[1].content, /TÍTULO:/);
   assert.match(msgs[1].content, /CONTEÚDO:/);
   assert.match(msgs[1].content, /IMAGE_PROMPT/);
+  assert.match(msgs[0].content, /GUIA DE ESTILO/);
+  assert.match(msgs[0].content, /americanos/);
+  assert.match(msgs[0].content, /abecedistas/);
+  assert.match(msgs[0].content, /2x1/);
+  assert.match(msgs[1].content, /EXCLUSIVAMENTE sobre o tema/);
   assert.match(msgs[1].content, /50 caracteres/);
-  assert.match(msgs[1].content, /800 caracteres/);
+  assert.match(msgs[1].content, /600 caracteres/);
+});
+
+ok("prefers median stats when provided", () => {
+  const msgs = buildMessages(
+    "tema teste",
+    {
+      stats: { medianTitle: 25, medianContent: 90, avgTitle: 50, avgContent: 800, avgWords: 120, avgSentences: 30 },
+      exemplars: [{ title: "t", content: "c" }],
+    }
+  );
+  assert.match(msgs[1].content, /25 caracteres/);
+  assert.match(msgs[1].content, /90 caracteres/);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

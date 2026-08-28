@@ -19,8 +19,8 @@ import {
 } from "../lib/corpus.js";
 
 const CORPUS_SIZE       = 500;  // total articles sampled for style analysis
-const EXEMPLAR_COUNT    = 10;   // random exemplars returned for the LLM prompt
-const MAX_EXEMPLAR_CHARS = 500; // truncate each exemplar's content
+const EXEMPLAR_COUNT    = 25;   // random exemplars returned for the LLM prompt
+const MAX_EXEMPLAR_CHARS = 400; // truncate each exemplar's content
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin",  "*");

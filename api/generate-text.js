@@ -30,14 +30,14 @@ export { computeStats };
 // Multilingual instruction model (supports Portuguese) on Workers AI.
 const CF_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
-const MIN_RECORDS           = 3;    // graceful insufficient-data threshold
-const MAX_ARTICLES          = 3;    // server-side cap on generated articles
-const MAX_TITLE_CHARS       = 160;  // truncate titles
-const MAX_CONTENT_CHARS     = 1800; // truncate generated content (1.5× the 1200-char target)
-const CORPUS_CONTENT_TRUNCATE = 350; // bound each corpus example in the prompt
-const MAX_GEN_RETRIES       = 3;    // retries on malformed model output
-const CF_MAX_TOKENS         = 1024; // align with ~1200-char content target + title overhead
-const MAX_QUERY_CHARS       = 400;  // cap topic input before prompt construction
+const MIN_RECORDS           = 3;
+const MAX_ARTICLES          = 3;
+const MAX_TITLE_CHARS       = 100;
+const MAX_CONTENT_CHARS     = 900;
+const CORPUS_CONTENT_TRUNCATE = 400;
+const MAX_GEN_RETRIES       = 4;
+const CF_MAX_TOKENS         = 1024;
+const MAX_QUERY_CHARS       = 400;
 const DEFAULT_AUTHOR        = "Sérgio Fraiman";
 
 async function callCloudflare(messages) {
@@ -56,7 +56,7 @@ async function callCloudflare(messages) {
       Authorization: `Bearer ${apiToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ messages, max_tokens: CF_MAX_TOKENS, temperature: 0.7 }),
+    body: JSON.stringify({ messages, max_tokens: CF_MAX_TOKENS, temperature: 0.4 }),
   });
 
   const raw = await apiRes.text();
@@ -86,63 +86,79 @@ export function buildMessages(queryText, corpus) {
   const stats = corpus.stats;
   const exemplars = corpus.exemplars;
 
-  const targetTitle = Math.max(40, Math.min(stats.avgTitle || 70, MAX_TITLE_CHARS));
-  const targetContent = Math.max(200, Math.min(stats.avgContent || 600, 1200));
+  const targetTitle = Math.max(12, Math.min(stats.medianTitle || stats.avgTitle || 30, MAX_TITLE_CHARS));
+  const targetContent = Math.max(40, Math.min(stats.medianContent || stats.avgContent || 120, 600));
 
-  const examples = exemplars
-    .map((r, i) => {
-      let content = String(r.content).replace(/\s+/g, " ").trim();
-      if (content.length > CORPUS_CONTENT_TRUNCATE) {
-        content = content.slice(0, CORPUS_CONTENT_TRUNCATE) + "…";
-      }
-      return `EXEMPLO ${i + 1} — TÍTULO: ${r.title}\nCONTEÚDO: ${content}`;
-    })
-    .join("\n\n");
+  const examples = exemplars.map((r, i) => {
+    let content = String(r.content).replace(/\s+/g, " ").trim();
+    if (content.length > CORPUS_CONTENT_TRUNCATE) content = content.slice(0, CORPUS_CONTENT_TRUNCATE) + "…";
+    return `EXEMPLO ${i + 1}\nTÍTULO: ${r.title}\nCONTEÚDO: ${content}`;
+  }).join("\n\n");
 
   const system = [
-    'Você é o editor do blog esportivo "Vermelho de Paixão", dedicado ao futebol brasileiro,',
-    "especialmente o América Futebol Clube (RN).\n\n",
-    "REGRA ABSOLUTA: Seu estilo de escrita deve ser IDÊNTICO ao dos artigos reais do corpus abaixo.",
-    "Replique EXATAMENTE:\n",
-    "- Estruturas gramaticais e sintaxe (incluindo informalidades e coloquialismos)\n",
-    "- Convenções de nomenclatura (nomes de jogadores, times, campeonatos)\n",
-    "- Tom e voz editorial (apaixonado, direto, informativo)\n",
-    "- Tamanho e ritmo das frases\n",
-    "- Erros gramaticais e peculiaridades estilísticas (se presentes nos exemplos)\n",
-    "- Estrutura de parágrafos e transições\n",
-    "- Vocabulário e expressões idiomáticas\n\n",
+    'Você é o editor do blog "Vermelho de Paixão", dedicado ao América Futebol Clube (RN).',
+    "Siga EXATAMENTE o estilo dos exemplos reais abaixo. Os exemplos são apenas referência de ESTILO, TOM e FORMATO — NUNCA copie os fatos deles.",
+    "",
+    "GUIA DE ESTILO — baseado nos 8.696 textos reais do blog (2012-2024):",
+    "",
+    "- Título: curto, direto, sem ponto final, ~35-60 caracteres (média real ≈ 41).",
+    "- Conteúdo: normalmente UM único parágrafo, ~3 a 5 frases, ~50-100 palavras, ~200-600 caracteres. Seja direto, não alongue.",
+    "- Placar sempre compacto: '2x1', '3x0' (sem espaço entre os números e o x).",
+    "- Ordinais: '5a rodada', '22a rodada', '100o gol', '1a rodada' (use 'a' para feminino, 'o' para masculino; sem superscript).",
+    "- Apelidos do América: Mecão, Alvirrubro, Dragão, Vermelhão, VP, Orgulho do RN.",
+    "- Rival ABC: use 'ABC' no início/título; no fluxo do texto use 'Abc' (ex: 'o Abc perdeu').",
+    "- Torcedores: americanos = torcedores do América; abecedistas = torcedores do ABC.",
+    "- Horários: '19h30min', '21h50min'; datas: 'nesta sexta-feira', 'no próximo sábado'.",
+    "- Clássico Rei = o derby América x ABC.",
+    "- Tom: direto, informal, afetuoso com o América, como uma nota de torcedor. Sem markdown, sem listas, sem aspas, sem negrito.",
+    "- NÃO escreva 'artigo gerado', 'gerado por IA' ou qualquer metalinguagem. Não copie fatos dos exemplos — imite apenas o estilo.",
+    "- Autor dos textos: Sérgio Fraiman.",
+    "",
     examples,
-  ].join("");
+  ].join("\n");
 
   const user = [
-    "Abaixo estão EXEMPLOS REAIS de artigos do blog, fornecidos APENAS para você",
-    "aprender o ESTILO, TOM, ESTRUTURA e LINGUAGEM. NÃO copie os fatos nem o",
-    "texto dos exemplos.\n",
-    "ESTATÍSTICAS DOS EXEMPLOS (referência de tamanho):",
-    `- Títulos: em média ${stats.avgTitle || targetTitle} caracteres.`,
-    `- Conteúdos: em média ${stats.avgContent || targetContent} caracteres`,
-    `  (~${stats.avgWords || 0} palavras, ~${stats.avgSentences || 0} frases).\n`,
-    `TAREFA: Escreva UM novo artigo jornalístico sobre futebol brasileiro.`,
-    `Tópico: "${queryText}"\n`,
-    "REGRAS:",
-    "1. Replique EXATAMENTE o estilo, tom, estrutura e linguagem dos exemplos do corpus.",
-    "2. NÃO copie trechos dos exemplos; crie fatos novos e coerentes com o tópico.",
-    "3. O artigo deve ser exclusivamente sobre futebol (soccer).",
-    `4. Título com aproximadamente ${targetTitle} caracteres.`,
-    `5. Conteúdo com aproximadamente ${targetContent} caracteres.`,
-    "6. Português brasileiro, sem mencionar que o texto foi gerado por IA.",
-    "7. Forneça um IMAGE_PROMPT em inglês: uma descrição visual breve (1 frase)",
-    "   da cena principal do artigo, sempre relacionada a futebol/soccer.\n",
-    "RESPONDA EXATAMENTE neste formato, sem markdown extra, sem texto antes ou depois:",
-    "TÍTULO: <título do artigo>",
-    "CONTEÚDO: <texto completo do artigo>",
-    "IMAGE_PROMPT: <brief English visual description of the main football scene>",
+    `TAREFA: Escreva UM novo texto para o blog "Vermelho de Paixão" sobre o seguinte tema:`,
+    `"${queryText}"`,
+    "",
+    "REGRAS OBRIGATÓRIAS:",
+    "1. O texto deve ser EXCLUSIVAMENTE sobre o tema acima. O título DEVE conter o tema ou uma referência direta a ele.",
+    "2. Se o tema mencionar adversário, data, competição, jogador ou estádio, use esses elementos explicitamente.",
+    "3. Siga o estilo dos exemplos reais: título curto (~" + targetTitle + " caracteres), conteúdo direto (~" + targetContent + " caracteres, geralmente 1 parágrafo).",
+    "4. Use português brasileiro, apelidos do América e, quando relevante, do rival ABC.",
+    "5. NÃO use markdown, listas, aspas ou formatação.",
+    "6. NÃO copie trechos dos exemplos. Invente fatos novos e coerentes com o tema.",
+    "7. Forneça um IMAGE_PROMPT em inglês (1 frase curta) descrevendo a cena principal de futebol.",
+    "",
+    "FORMATO EXATO (nada além disso):",
+    "TÍTULO: <título>",
+    "CONTEÚDO: <conteúdo>",
+    "IMAGE_PROMPT: <descrição visual em inglês>",
   ].join("\n");
 
   return [
     { role: "system", content: system },
     { role: "user", content: user },
   ];
+}
+
+const PT_STOPWORDS = new Set([
+  "o","a","os","as","um","uma","de","do","da","dos","das","e","em","para","por","com","sem","sobre","no","na","nos","nas","pelo","pela","que","se","qual","quem","onde","quando","como","porque","mais","menos","muito","pouco","todo","todos","jogo","partida","futebol","time","clube","noticia","notícia","novidade","ultimo","último","ultima","última","novo","nova"
+]);
+function normalizeForMatch(s) {
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s]/g, " ");
+}
+export function isRelevant(title, content, query) {
+  const q = normalizeForMatch(query);
+  const tokens = q.split(/\s+/).filter(t => t.length > 2 && !PT_STOPWORDS.has(t));
+  if (tokens.length === 0) return true;
+
+  const hay = normalizeForMatch(title + " " + content);
+  const hayWords = hay.split(/\s+/).filter((w) => w.length > 2);
+
+  return tokens.some((t) =>
+    hayWords.some((w) => w.includes(t) || t.includes(w))
+  );
 }
 
 /**
@@ -177,7 +193,7 @@ export function parseArticle(text) {
   if (titleIdx !== -1 && contentIdx === -1) {
     const line = lines[titleIdx].replace(/\*/g, "");
     const cm = line.match(/conte[uú]do\s*:\s*/i);
-    if (cm && cm.index) {
+    if (cm && cm.index != null) {
       const onLine = line.slice(cm.index + cm[0].length).trim();
       if (onLine.length >= 10) {
         const ts = line.match(/^t[ií]tulo\s*:\s*/i);
@@ -278,11 +294,11 @@ async function generateOne(queryText, corpus) {
     const elapsed = (start < Date.now() ? (Date.now() - start) / 1000 : 0);
 
     const { title, content, imagePrompt } = parseArticle(raw);
-    if (title.length >= 5 && content.length >= 80) {
+    if (title.length >= 5 && content.length >= 25 && isRelevant(title, content, queryText)) {
       return buildArticle(title, content, imagePrompt, elapsed);
     }
     console.error(
-      `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length})`
+      `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length}, relevant=${isRelevant(title, content, queryText)})`
     );
   }
   return null;

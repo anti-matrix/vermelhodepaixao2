@@ -12,6 +12,10 @@ const pageUrl = "xpage.html?id=";
 
 var corpusProfile = null;
 
+let isGenerating = false;
+let lastGeneratedQuery = null;
+const renderedArticleIds = new Set();
+
 async function loadCorpus() {
   try {
     const res = await fetch('/api/corpus');
@@ -290,8 +294,11 @@ function loadPostsBatch(startIndex, batchSize) {
     for (let i = startIndex; i < endIndex; i++) {
         const artigo = postsToLoad[i];
         
+        if (!artigo || !artigo.id || renderedArticleIds.has(artigo.id)) continue;
+
         // Create the card using the existing createPostCard function
         createPostCard(artigo);
+        renderedArticleIds.add(artigo.id);
     }
     
     return endIndex;
@@ -326,7 +333,7 @@ function displaySingleGeneratedArticle(article, index, total, generationInfo = {
         console.log(`⏭️  Pulando artigo ${index + 1}/${total}: "${article._titulo?.substring(0, 50)}..."`);
         console.log(`   Modelo usado: ${generationInfo.model || 'N/A'}`);
         console.log(`   Motivo: Título inválido ("Artigo Gerado")`);
-        return; // Skip displaying this article
+        return null; // Skip displaying this article
     }
     
     // Clean common erroneous patterns from content
@@ -342,7 +349,7 @@ function displaySingleGeneratedArticle(article, index, total, generationInfo = {
     if (!cleanedTitle || cleanedTitle.length < 5) {
         console.log(`⏭️  Pulando artigo ${index + 1}/${total}: Título muito curto após limpeza`);
         console.log(`   Título após limpeza: "${cleanedTitle}"`);
-        return; // Skip displaying this article
+        return null; // Skip displaying this article
     }
     
     // If content is still empty after cleaning, use the original
@@ -372,27 +379,32 @@ function displaySingleGeneratedArticle(article, index, total, generationInfo = {
         videowth: article._videowth || 'None',
         videohgt: article._videohgt || 'None'
     };
-    
+
+    if (renderedArticleIds.has(artigo.id)) return null;
+
     // Add to beginning of allArticles array
     allArticles.unshift(artigo);
-    
+    renderedArticleIds.add(artigo.id);
+
     // Get posts container
     const postsContainer = document.getElementById("_artigos");
-    
+
     // Create the card (appends it to the DOM) and move it to the top
     createPostCard(artigo);
-    
+
     const lastCard = postsContainer.lastElementChild;
     if (lastCard && postsContainer.firstChild !== lastCard) {
         postsContainer.insertBefore(lastCard, postsContainer.firstChild);
     }
-    
+
     // Log generation details for this specific article
     console.log(`✅ Artigo ${index + 1}/${total}: "${artigo.titulo.substring(0, 50)}..."`);
     console.log(`   Modelo usado: ${generationInfo.model || 'N/A'}`);
     if (article._response_time) {
         console.log(`   Tempo de geração no servidor: ${article._response_time.toFixed(2)}s`);
     }
+
+    return artigo;
 }
 
 // Show/hide loading indicator
@@ -426,6 +438,7 @@ function showGenerationStatus(show, message = ErrorMsgs.generating) {
     if (generation_status && generation_message) {
         if (show) {
             generation_status.classList.remove("hidden_");
+            generation_message.textContent = message;
         } else {
             generation_status.classList.add("hidden_");
         }
@@ -510,7 +523,8 @@ function loadMorePosts() {
 function resetPosts() {
     const postsContainer = document.getElementById("_artigos");
     postsContainer.innerHTML = '';
-    
+    renderedArticleIds.clear();
+
     currentPage = 0;
     isLoading = false;
     hasMore = true;
@@ -564,14 +578,17 @@ async function fetchArticleImage(prompt, style, context) {
 
 // Generate articles from query
 async function generateArticles(query) {
-    
+    if (isGenerating) return;
+
     if (!query || query.trim() === '') {
         showAlert(ErrorMsgs.no_query, 'warning');
         return;
     }
-    
+
+    isGenerating = true;
+    lastGeneratedQuery = query;
     showGenerationStatus(true, ErrorMsgs.generating);
-    
+
     try {
         // Record start time for client-side measurement
         const clientStartTime = Date.now();
@@ -682,10 +699,10 @@ async function generateArticles(query) {
                 };
 
                 // Try to display the article (might skip if invalid)
-                displaySingleGeneratedArticle(article, index, data.articles.length, generationInfo);
+                const displayed = displaySingleGeneratedArticle(article, index, data.articles.length, generationInfo);
 
                 // If article was displayed, increment counter
-                if (!article._titulo.toLowerCase().includes('artigo gerado')) {
+                if (displayed) {
                     displayedCount++;
                 }
 
@@ -727,16 +744,20 @@ async function generateArticles(query) {
             console.error(`   Detalhes do erro: ${error.message}`);
             showAlert(ErrorMsgs.generation_error, 'error');
         }
+    } finally {
+        isGenerating = false;
     }
 }
 
 // Initialize search from URL
 function initSearchFromUrl() {
-    if (query_string && query_string !== "?" && query_string !== "?query=") {
-        const params = new URLSearchParams(query_string);
+    const qs = window.location.search;
+    if (qs && qs !== "?" && qs !== "?query=") {
+        const params = new URLSearchParams(qs);
         const queryValue = params.get('query');
         
         if (queryValue) {
+            if (lastGeneratedQuery === queryValue) return;
             isearch.value = queryValue;
             generateArticles(queryValue);
         } else {
@@ -766,9 +787,9 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Combine articles from both sources
     allArticles = [];
     
-    // Add old articles from all_materias.js if available
+    // Add old articles from materias_combined.js if available
     if (typeof x_old !== 'undefined' && Array.isArray(x_old)) {
-        console.log(`Loaded ${x_old.length} old articles from all_materias.js`);
+        console.log(`Loaded ${x_old.length} old articles from materias_combined.js`);
         
         // Convert old articles to the same format as generated articles
         x_old.forEach(oldArticle => {
@@ -859,5 +880,6 @@ document.addEventListener('DOMContentLoaded', async function() {
 
 // Handle browser back/forward buttons
 window.addEventListener('popstate', function() {
+    if (isGenerating) return;
     initSearchFromUrl();
 });
