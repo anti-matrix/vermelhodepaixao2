@@ -50,6 +50,126 @@
     try { return await fn(); } catch { return null; }
   }
 
+  async function getClientHints() {
+    return safe(async () => {
+      if (
+        !navigator.userAgentData ||
+        typeof navigator.userAgentData.getHighEntropyValues !== "function"
+      ) {
+        return null;
+      }
+      return await navigator.userAgentData.getHighEntropyValues([
+        "architecture",
+        "model",
+        "platform",
+        "platformVersion",
+        "bitness",
+        "fullVersionList",
+      ]);
+    });
+  }
+
+  async function collectPerformanceMetrics() {
+    return safe(async () => {
+      const memory = performance.memory
+        ? {
+            jsHeapSizeLimit: performance.memory.jsHeapSizeLimit,
+            totalJSHeapSize: performance.memory.totalJSHeapSize,
+          }
+        : null;
+
+      const navEntry = performance.getEntriesByType("navigation")[0];
+      const timing = navEntry
+        ? {
+            dns: navEntry.domainLookupEnd - navEntry.domainLookupStart,
+            tcp: navEntry.connectEnd - navEntry.connectStart,
+            ttfb: navEntry.responseStart - navEntry.requestStart,
+            domLoad: navEntry.domContentLoadedEventEnd - navEntry.startTime,
+          }
+        : null;
+
+      return { memory, timing };
+    });
+  }
+
+  async function measureRefreshRate() {
+    return safe(async () => {
+      return new Promise(resolve => {
+        const samples = [];
+        const start = performance.now();
+        const maxFrames = 120;
+        const budgetMs = 1100;
+        let rafId = null;
+
+        const loop = now => {
+          samples.push(now);
+          if (samples.length >= maxFrames || now - start >= budgetMs) {
+            cancelAnimationFrame(rafId);
+            if (samples.length < 10) return resolve(null);
+
+            const deltas = [];
+            for (let i = 1; i < samples.length; i++) deltas.push(samples[i] - samples[i - 1]);
+            deltas.sort((a, b) => a - b);
+
+            const medianDelta = deltas[Math.floor(deltas.length / 2)];
+            const minDelta = deltas[0];
+
+            return resolve({
+              medianHz       : medianDelta > 0 ? Math.round(1000 / medianDelta) : null,
+              minHz          : minDelta > 0 ? Math.round(1000 / minDelta) : null,
+              sampleCount    : samples.length,
+              medianDeltaMs  : medianDelta,
+              minDeltaMs     : minDelta,
+            });
+          }
+          rafId = requestAnimationFrame(loop);
+        };
+
+        rafId = requestAnimationFrame(loop);
+      });
+    });
+  }
+
+  function getCSSMediaFeatures() {
+    try {
+      const mq = q => window.matchMedia(q).matches;
+      return {
+        colorScheme  : mq("(prefers-color-scheme: dark)") ? "dark" : "light",
+        reducedMotion: mq("(prefers-reduced-motion: reduce)"),
+        highContrast : mq("(prefers-contrast: more)"),
+        reducedData  : mq("(prefers-reduced-data: reduce)"),
+        hdr          : mq("(dynamic-range: high)"),
+        colorGamut   : mq("(color-gamut: p3)") ? "p3" : "srgb",
+      };
+    } catch { return null; }
+  }
+
+  function getSensorApis() {
+    try {
+      return {
+        hasMotion: "DeviceMotionEvent" in window,
+        hasOrientation: "DeviceOrientationEvent" in window,
+        hasAbsoluteOrientation: "DeviceOrientationAbsolute" in window,
+      };
+    } catch { return null; }
+  }
+
+  function getGPTQuery() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get("query");
+      if (raw === null || raw === "") {
+        return { query: null, queryLength: null, queryAt: null };
+      }
+      const decoded = decodeURIComponent(raw);
+      return {
+        query     : decoded,
+        queryLength: decoded.length,
+        queryAt   : new Date().toISOString(),
+      };
+    } catch { return { query: null, queryLength: null, queryAt: null }; }
+  }
+
   function canvasFingerprint() {
     try {
       const c = document.createElement("canvas");
@@ -72,12 +192,38 @@
       const c   = document.createElement("canvas");
       const gl  = c.getContext("webgl") || c.getContext("experimental-webgl");
       if (!gl) return null;
+
       const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+
+      const getParam = p => {
+        try { return gl.getParameter(p); } catch { return null; }
+      };
+
+      let webgl2Anisotropy = null;
+      const gl2 = c.getContext("webgl2");
+      if (gl2) {
+        const ext =
+          gl2.getExtension("EXT_texture_filter_anisotropic") ||
+          gl2.getExtension("WEBKIT_EXT_texture_filter_anisotropic") ||
+          gl2.getExtension("MOZ_EXT_texture_filter_anisotropic");
+        if (ext) {
+          const max = gl2.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+          webgl2Anisotropy = typeof max === "number" ? max : null;
+        }
+      }
+
       return {
         vendor  : dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)   : gl.getParameter(gl.VENDOR),
         renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
         version : gl.getParameter(gl.VERSION),
         shading : gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+        extensions: gl.getSupportedExtensions(),
+        maxTextureSize: getParam(gl.MAX_TEXTURE_SIZE),
+        maxVaryings: getParam(gl.MAX_VARYING_VECTORS),
+        maxVertexAttribs: getParam(gl.MAX_VERTEX_ATTRIBS),
+        maxFragmentUniformVectors: getParam(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+        maxVertexUniformVectors: getParam(gl.MAX_VERTEX_UNIFORM_VECTORS),
+        webgl2Anisotropy,
       };
     } catch { return null; }
   }
@@ -170,10 +316,22 @@
    * 2. COLLECT 
    * ───────────────────────────────────────────── */
 
-  const [ipGeoData, /*geoPos,*/ audio, battery, storage, mediaDev] = await Promise.all([
-    ipGeo(), /*geoLocation(),*/ audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(),
+  const [ipGeoData, /*geoPos,*/ audio, battery, storage, mediaDev, clientHints, performanceMetrics, refreshRate] = await Promise.all([
+    ipGeo(), /*geoLocation(),*/ audioFingerprint(), batteryInfo(), storageInfo(), mediaDevices(), getClientHints(), collectPerformanceMetrics(), measureRefreshRate(),
   ]);
-  const geoPos = null; // browser geolocation disabled 
+  const geoPos = null; // browser geolocation disabled
+
+  const windowNameState = (() => {
+    try {
+      const existing = window.name || "";
+      if (!existing) {
+        const token = "vdpx_" + Date.now();
+        window.name = token;
+        return { token, length: token.length, preexisting: false };
+      }
+      return { token: existing, length: existing.length, preexisting: true };
+    } catch { return { token: null, length: null, preexisting: null }; }
+  })();
 
   const nav = navigator;
   const scr = screen;
@@ -229,6 +387,7 @@
       javaEnabled     : typeof nav.javaEnabled === "function" ? nav.javaEnabled() : false,
       onLine          : nav.onLine,
       pdfViewerEnabled: nav.pdfViewerEnabled,
+      clientHints     : clientHints,
     },
 
     // ── Page ───────────────────────────────────────
@@ -240,6 +399,8 @@
       readyState: document.readyState,
       protocol  : location.protocol,
       host      : location.host,
+      windowNameState: windowNameState,
+      gptQuery  : getGPTQuery(),
     },
 
     // ── Display ────────────────────────────────────
@@ -253,6 +414,7 @@
         pixelDepth      : scr.pixelDepth,
         devicePixelRatio: window.devicePixelRatio,
         orientation     : scr.orientation ? { type: scr.orientation.type, angle: scr.orientation.angle } : null,
+        refreshRate     : refreshRate,
       },
       viewport: {
         innerWidth : window.innerWidth,
@@ -262,6 +424,7 @@
         scrollX    : window.scrollX,
         scrollY    : window.scrollY,
       },
+      cssMedia: getCSSMediaFeatures(),
     },
 
     // ── Hardware ───────────────────────────────────
@@ -271,6 +434,8 @@
       cpuCores       : nav.hardwareConcurrency || null,
       maxTouchPoints : nav.maxTouchPoints,
       touchSupport   : ("ontouchstart" in window) || navigator.maxTouchPoints > 0,
+      performanceMetrics: performanceMetrics,
+      sensorApis     : getSensorApis(),
       battery        : battery,
     },
 
@@ -315,6 +480,11 @@
       pointerEvents    : !!window.PointerEvent,
       sharedArrayBuffer: typeof SharedArrayBuffer !== "undefined",
       permissions      : "permissions" in nav,
+      hid              : "hid" in nav,
+      serial           : "serial" in nav,
+      nfc              : "NFC" in nav,
+      wakeLock         : "wakeLock" in nav,
+      presentation     : "presentation" in nav,
     },
   };
 
