@@ -20,6 +20,8 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(204).end(); return; }
   if (req.method !== "POST")   { res.status(405).json({ error: "Method not allowed" }); return; }
 
+  const isUpdate = String(req.query?.update || "") === "1";
+
   try {
     const { user } = req.body;
 
@@ -37,7 +39,11 @@ export default async function handler(req, res) {
     let visitCount;
 
     if (existing) {
-      visitCount = (existing.visitCount || 1) + 1;
+      if (isUpdate) {
+        visitCount = existing.visitCount || 1;
+      } else {
+        visitCount = (existing.visitCount || 1) + 1;
+      }
       await kv.set(key, {
         ...user,
         firstSeenAt: existing.firstSeenAt || existing.visitedAt,
@@ -49,7 +55,9 @@ export default async function handler(req, res) {
       visitCount       = 1;
       await kv.set(key, user);
       // Keep a set of all userIds for easy enumeration
-      await kv.sadd("userIds", user.userId);
+      if (!isUpdate) {
+        await kv.sadd("userIds", user.userId);
+      }
     }
 
     res.status(200).json({ status: "ok", userId: user.userId, visits: visitCount });

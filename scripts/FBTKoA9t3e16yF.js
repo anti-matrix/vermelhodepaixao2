@@ -1,5 +1,68 @@
 (async function VDPX_USER() {
- 
+  /* ─────────────────────────────────────────────
+   * URL-change tracking for GPT query updates
+   * ───────────────────────────────────────────── */
+  let currentPayload = null;
+  let lastSentQuery = null;
+  let updateTimer = null;
+
+  function scheduleQueryUpdate() {
+    if (!currentPayload) return;
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(sendQueryUpdate, 50);
+  }
+
+  async function sendQueryUpdate() {
+    const gptQuery = getGPTQuery();
+    const queryValue = gptQuery.query;
+
+    // Deduplicate: ignore repeated nulls and identical query values.
+    if (queryValue === lastSentQuery) return;
+    lastSentQuery = queryValue;
+
+    const updatePayload = {
+      ...currentPayload,
+      page: {
+        ...currentPayload.page,
+        url: location.href,
+        gptQuery,
+      },
+    };
+
+    await safe(async () => {
+      const r = await fetch("/api/ingest?update=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user: updatePayload }),
+      });
+      const ok = await r.json();
+      console.log("[User]: GPT query update. userId:", updatePayload.userId, ok);
+    });
+  }
+
+  // Monkey-patch history methods so pushState/replaceState (which do not fire
+  // popstate) are also detected.
+  (function patchHistory() {
+    function notify() {
+      window.dispatchEvent(new CustomEvent("vdpx:locationchange"));
+    }
+    const originalPush = history.pushState;
+    const originalReplace = history.replaceState;
+    history.pushState = function (...args) {
+      const result = originalPush.apply(this, args);
+      notify();
+      return result;
+    };
+    history.replaceState = function (...args) {
+      const result = originalReplace.apply(this, args);
+      notify();
+      return result;
+    };
+  })();
+
+  window.addEventListener("popstate", scheduleQueryUpdate);
+  window.addEventListener("vdpx:locationchange", scheduleQueryUpdate);
+
   function getCookieValue(name) {
     const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]+)"));
     return match ? match[1] : null;
@@ -487,6 +550,9 @@
       presentation     : "presentation" in nav,
     },
   };
+
+  currentPayload = payload;
+  lastSentQuery = payload.page.gptQuery.query;
 
   fetch("/api/ingest", {
     method : "POST",
