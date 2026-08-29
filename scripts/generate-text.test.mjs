@@ -5,7 +5,7 @@
  * Run: node scripts/generate-text.test.mjs
  */
 import assert from "node:assert/strict";
-import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle, TEXT_MODELS, selectNextModel } from "../api/generate-text.js";
+import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle, TEXT_MODELS, selectNextModel, extractModelOutput } from "../api/generate-text.js";
 
 let passed = 0;
 function ok(name, fn) {
@@ -244,11 +244,50 @@ ok("deprecated base model is absent", () => {
   assert.ok(!TEXT_MODELS.includes("@cf/meta/llama-3.1-8b-instruct"));
 });
 
+ok("vision model is absent", () => {
+  assert.ok(!TEXT_MODELS.includes("@cf/meta/llama-3.2-11b-vision-instruct"));
+});
+
+ok("deepseek replacement is present", () => {
+  assert.ok(TEXT_MODELS.includes("@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"));
+});
+
 console.log("selectNextModel:");
 ok("selectNextModel returns first non-dead model and null when all dead", () => {
   const dead = new Set(["@cf/google/gemma-4-26b-a4b-it"]);
-  assert.equal(selectNextModel(TEXT_MODELS, dead), "@cf/meta/llama-4-scout-17b-16e-instruct");
+  assert.equal(selectNextModel(TEXT_MODELS, dead), "@cf/meta/llama-3.1-8b-instruct-fast");
   assert.equal(selectNextModel(TEXT_MODELS, new Set(TEXT_MODELS)), null);
+});
+
+console.log("extractModelOutput:");
+ok("legacy response shape", () => {
+  assert.equal(extractModelOutput({ result: { response: "hello" } }), "hello");
+});
+
+ok("OpenAI-compatible choices shape", () => {
+  assert.equal(
+    extractModelOutput({ result: { choices: [{ message: { content: "world" } }] } }),
+    "world"
+  );
+});
+
+ok("Nemotron response_text shape", () => {
+  assert.equal(extractModelOutput({ result: { response_text: "nemotron" } }), "nemotron");
+});
+
+ok("prefers OpenAI-compatible shape over legacy when both present", () => {
+  assert.equal(
+    extractModelOutput({ result: { response: "legacy", choices: [{ message: { content: "openai" } }] } }),
+    "openai"
+  );
+});
+
+ok("throws when no text field is present", () => {
+  assert.throws(() => extractModelOutput({ result: {} }), /no text/);
+});
+
+ok("throws when content is not a string", () => {
+  assert.throws(() => extractModelOutput({ result: { choices: [{ message: { content: 123 } }] } }), /no text/);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

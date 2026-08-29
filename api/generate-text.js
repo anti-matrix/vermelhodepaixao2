@@ -28,21 +28,21 @@ import {
 export { computeStats };
 
 export const TEXT_MODELS = [
-  "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/meta/llama-4-scout-17b-16e-instruct",
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  "@cf/zai-org/glm-4.7-flash",
-  "@cf/openai/gpt-oss-120b",
-  "@cf/mistralai/mistral-small-3.1-24b-instruct",
-  "@cf/qwen/qwen3-30b-a3b-fp8",
-  "@cf/openai/gpt-oss-20b",
-  "@cf/meta/llama-3.1-8b-instruct-fast",
-  "@cf/meta/llama-3.1-8b-instruct-fp8",
-  "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
-  "@cf/nvidia/nemotron-3-120b-a12b",
-  "@cf/meta/llama-3.2-11b-vision-instruct",
-  "@cf/meta/llama-3.2-3b-instruct",
-  "@cf/meta/llama-3.2-1b-instruct",
+  "@cf/google/gemma-4-26b-a4b-it",              // OpenAI shape, observed working
+  "@cf/meta/llama-3.1-8b-instruct-fast",        // Legacy, fast, known-good fallback
+  "@cf/zai-org/glm-4.7-flash",                  // OpenAI shape, multilingual
+  "@cf/meta/llama-4-scout-17b-16e-instruct",    // Legacy, strong MoE
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",   // Legacy, strong
+  "@cf/qwen/qwen3-30b-a3b-fp8",                 // OpenAI shape
+  "@cf/mistralai/mistral-small-3.1-24b-instruct", // Legacy
+  "@cf/openai/gpt-oss-20b",                     // OpenAI shape
+  "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", // Legacy, reasoning
+  "@cf/openai/gpt-oss-120b",                    // OpenAI shape, huge/slow fallback
+  "@cf/nvidia/nemotron-3-120b-a12b",            // Legacy response_text variant
+  "@cf/aisingapore/gemma-sea-lion-v4-27b-it",   // Legacy
+  "@cf/meta/llama-3.1-8b-instruct-fp8",         // Legacy
+  "@cf/meta/llama-3.2-3b-instruct",             // Legacy
+  "@cf/meta/llama-3.2-1b-instruct",             // Legacy
 ];
 
 // Multilingual instruction models (supports Portuguese) on Workers AI.
@@ -54,10 +54,48 @@ const MAX_CONTENT_CHARS     = 900;
 const CORPUS_CONTENT_TRUNCATE = 400;
 const MAX_MODEL_ATTEMPTS    = 5;
 const SLOW_MODEL_THRESHOLD_MS = 5000;
-const MAX_ARTICLE_TIME_MS   = 30000;
+const MAX_ARTICLE_TIME_MS   = 45000;
 const CF_MAX_TOKENS         = 1024;
 const MAX_QUERY_CHARS       = 400;
 const DEFAULT_AUTHOR        = "Sérgio Fraiman";
+
+/**
+ * Extract generated text from Cloudflare Workers AI responses.
+ * Handles three documented shapes:
+ *   1. OpenAI-compatible: result.choices[0].message.content
+ *   2. Nemotron variant:  result.response_text
+ *   3. Legacy Workers AI: result.response
+ */
+export function extractModelOutput(data) {
+  if (!data || typeof data !== "object") {
+    throw new Error("Cloudflare AI returned invalid response");
+  }
+  const result = data.result;
+  if (!result || typeof result !== "object") {
+    throw new Error("Cloudflare AI returned no result");
+  }
+
+  // 1. OpenAI-compatible shape (Gemma-4, GLM, GPT-OSS, Qwen3)
+  const choices = result.choices;
+  if (Array.isArray(choices) && choices.length > 0) {
+    const content = choices[0]?.message?.content;
+    if (typeof content === "string" && content.trim()) {
+      return content.trim();
+    }
+  }
+
+  // 2. Nemotron variant
+  if (typeof result.response_text === "string" && result.response_text.trim()) {
+    return result.response_text.trim();
+  }
+
+  // 3. Legacy Workers AI shape
+  if (typeof result.response === "string" && result.response.trim()) {
+    return result.response.trim();
+  }
+
+  throw new Error("Cloudflare AI returned no text");
+}
 
 async function callCloudflare(messages, model) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -91,11 +129,7 @@ async function callCloudflare(messages, model) {
     throw err;
   }
 
-  const out = data.result?.response;
-  if (!out || typeof out !== "string" || !out.trim()) {
-    throw new Error("Cloudflare AI returned no text");
-  }
-  return out;
+  return extractModelOutput(data);
 }
 
 export function selectNextModel(models, deadModels) {
@@ -325,20 +359,29 @@ async function generateOne(queryText, corpus, shared) {
   const articleStart = Date.now();
   let lastError = null;
 
+  function checkBudget(currentAttempts = 0) {
+    if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
+      const budgetErr = new Error("Article generation time budget exceeded");
+      budgetErr.code = "TIME_BUDGET_EXCEEDED";
+      shared.modelsTried.set(model, {
+        attempts: currentAttempts,
+        lastStatus: "timeout",
+        lastError: budgetErr.message,
+      });
+      throw budgetErr;
+    }
+  }
+
   for (const model of TEXT_MODELS) {
     if (shared.deadModels.has(model)) continue;
-    if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
-      throw new Error("Article generation time budget exceeded");
-    }
+    checkBudget(0);
 
     const modelStart = Date.now();
     let lastModelStatus = null;
     let attempts = 0;
 
     for (let attempt = 0; attempt < MAX_MODEL_ATTEMPTS; attempt++) {
-      if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
-        throw new Error("Article generation time budget exceeded");
-      }
+      checkBudget(attempts);
 
       attempts++;
       try {
@@ -466,6 +509,8 @@ export default async function handler(req, res) {
       }
     }
 
+    const modelsTried = Object.fromEntries(shared.modelsTried);
+
     if (!articles.length) {
       if (lastRejection) {
         console.error(
@@ -474,16 +519,21 @@ export default async function handler(req, res) {
             ? lastRejection.message
             : lastRejection
         );
+        const isBudget = lastRejection?.code === "TIME_BUDGET_EXCEEDED";
         res.status(200).json({
           success: false,
-          error: "Serviço de IA indisponível. Tente novamente.",
-          error_type: "provider_error",
+          error: isBudget
+            ? "Tempo limite para geração do artigo excedido. Tente novamente."
+            : "Serviço de IA indisponível. Tente novamente.",
+          error_type: isBudget ? "time_budget_exceeded" : "provider_error",
+          models_tried: modelsTried,
         });
       } else {
         res.status(200).json({
           success: false,
           error: "Falha ao gerar artigo: saída do modelo inválida.",
           error_type: "model_rejection",
+          models_tried: modelsTried,
         });
       }
       return;
