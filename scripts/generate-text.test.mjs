@@ -5,7 +5,7 @@
  * Run: node scripts/generate-text.test.mjs
  */
 import assert from "node:assert/strict";
-import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle } from "../api/generate-text.js";
+import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle, TEXT_MODELS, selectNextModel } from "../api/generate-text.js";
 
 let passed = 0;
 function ok(name, fn) {
@@ -224,6 +224,31 @@ ok("prefers median stats when provided", () => {
   );
   assert.match(msgs[1].content, /25 caracteres/);
   assert.match(msgs[1].content, /90 caracteres/);
+});
+
+console.log("TEXT_MODELS:");
+ok("TEXT_MODELS is exported and non-empty", () => {
+  assert.ok(Array.isArray(TEXT_MODELS));
+  assert.ok(TEXT_MODELS.length > 0);
+});
+
+ok("first model is gemma-4-26b-a4b-it", () => {
+  assert.equal(TEXT_MODELS[0], "@cf/google/gemma-4-26b-a4b-it");
+});
+
+ok("legacy fast model is present", () => {
+  assert.ok(TEXT_MODELS.includes("@cf/meta/llama-3.1-8b-instruct-fast"));
+});
+
+ok("deprecated base model is absent", () => {
+  assert.ok(!TEXT_MODELS.includes("@cf/meta/llama-3.1-8b-instruct"));
+});
+
+console.log("selectNextModel:");
+ok("selectNextModel returns first non-dead model and null when all dead", () => {
+  const dead = new Set(["@cf/google/gemma-4-26b-a4b-it"]);
+  assert.equal(selectNextModel(TEXT_MODELS, dead), "@cf/meta/llama-4-scout-17b-16e-instruct");
+  assert.equal(selectNextModel(TEXT_MODELS, new Set(TEXT_MODELS)), null);
 });
 
 console.log(`\nAll ${passed} tests passed.`);

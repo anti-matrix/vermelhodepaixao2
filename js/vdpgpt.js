@@ -839,13 +839,50 @@ document.addEventListener('DOMContentLoaded', async function() {
         console.warn('Generated articles (x) not found or not an array');
     }
     
+    function parseArticleDate(artigo) {
+        const pad2 = n => String(n).padStart(2, '0');
+        const monthMap = {
+            'jan': 1, 'fev': 2, 'mar': 3, 'abr': 4, 'mai': 5, 'jun': 6,
+            'jul': 7, 'ago': 8, 'set': 9, 'out': 10, 'nov': 11, 'dez': 12,
+            'janeiro': 1, 'fevereiro': 2, 'marco': 3, 'abril': 4, 'maio': 5,
+            'junho': 6, 'julho': 7, 'agosto': 8, 'setembro': 9, 'outubro': 10,
+            'novembro': 11, 'dezembro': 12
+        };
+
+        const data = String(artigo.data || '').trim();
+        const hora = String(artigo.hora || '00:00').trim();
+        const timePart = /^\d{1,2}:\d{2}(?::\d{2})?$/.test(hora) ? hora : '00:00';
+
+        // Generated articles: dd/mm/yyyy
+        let m = data.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) {
+            const iso = `${m[3]}-${pad2(m[2])}-${pad2(m[1])}T${timePart}`;
+            const d = new Date(iso);
+            if (!isNaN(d.getTime())) return d.getTime();
+        }
+
+        // Old articles: "11 de abr. de 2024" or "11 de abril de 2024"
+        m = data.match(/^(\d{1,2})\s+de\s+([a-zA-ZçÇ]+)\.?\s+de\s+(\d{4})$/);
+        if (m) {
+            const monthKey = m[2].toLowerCase().replace(/\./g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const month = monthMap[monthKey];
+            if (month) {
+                const iso = `${m[3]}-${pad2(month)}-${pad2(m[1])}T${timePart}`;
+                const d = new Date(iso);
+                if (!isNaN(d.getTime())) return d.getTime();
+            }
+        }
+
+        // Fallback for any other parseable format
+        const d = new Date(data + (timePart !== '00:00' ? 'T' + timePart : ''));
+        if (!isNaN(d.getTime())) return d.getTime();
+
+        // Invalid/empty dates sort last when using newest-first (dateB - dateA)
+        return 0;
+    }
+
     // Sort articles by date (newest first)
-    allArticles.sort((a, b) => {
-        // Create date objects for comparison
-        const dateA = new Date(a.data.split('/').reverse().join('-') + 'T' + a.hora);
-        const dateB = new Date(b.data.split('/').reverse().join('-') + 'T' + b.hora);
-        return dateB - dateA;
-    });
+    allArticles.sort((a, b) => parseArticleDate(b) - parseArticleDate(a));
     
     console.log(`Total articles loaded: ${allArticles.length}`);
     

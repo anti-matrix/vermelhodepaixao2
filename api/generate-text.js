@@ -27,20 +27,39 @@ import {
 // Re-export computeStats for backward compat with tests.
 export { computeStats };
 
-// Multilingual instruction model (supports Portuguese) on Workers AI.
-const CF_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+export const TEXT_MODELS = [
+  "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/meta/llama-4-scout-17b-16e-instruct",
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "@cf/zai-org/glm-4.7-flash",
+  "@cf/openai/gpt-oss-120b",
+  "@cf/mistralai/mistral-small-3.1-24b-instruct",
+  "@cf/qwen/qwen3-30b-a3b-fp8",
+  "@cf/openai/gpt-oss-20b",
+  "@cf/meta/llama-3.1-8b-instruct-fast",
+  "@cf/meta/llama-3.1-8b-instruct-fp8",
+  "@cf/aisingapore/gemma-sea-lion-v4-27b-it",
+  "@cf/nvidia/nemotron-3-120b-a12b",
+  "@cf/meta/llama-3.2-11b-vision-instruct",
+  "@cf/meta/llama-3.2-3b-instruct",
+  "@cf/meta/llama-3.2-1b-instruct",
+];
+
+// Multilingual instruction models (supports Portuguese) on Workers AI.
 
 const MIN_RECORDS           = 3;
 const MAX_ARTICLES          = 3;
 const MAX_TITLE_CHARS       = 100;
 const MAX_CONTENT_CHARS     = 900;
 const CORPUS_CONTENT_TRUNCATE = 400;
-const MAX_GEN_RETRIES       = 4;
+const MAX_MODEL_ATTEMPTS    = 5;
+const SLOW_MODEL_THRESHOLD_MS = 5000;
+const MAX_ARTICLE_TIME_MS   = 30000;
 const CF_MAX_TOKENS         = 1024;
 const MAX_QUERY_CHARS       = 400;
 const DEFAULT_AUTHOR        = "Sérgio Fraiman";
 
-async function callCloudflare(messages) {
+async function callCloudflare(messages, model) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken  = process.env.CLOUDFLARE_API_TOKEN;
 
@@ -48,7 +67,7 @@ async function callCloudflare(messages) {
     throw new Error("CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN not configured");
   }
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`;
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 
   const apiRes = await fetch(url, {
     method : "POST",
@@ -67,7 +86,9 @@ async function callCloudflare(messages) {
     const detail = data?.errors
       ? JSON.stringify(data.errors)
       : raw.slice(0, 400);
-    throw new Error(`Cloudflare AI error (${apiRes.status}): ${detail}`);
+    const err = new Error(`Cloudflare AI error (${apiRes.status}): ${detail}`);
+    err.status = apiRes.status;
+    throw err;
   }
 
   const out = data.result?.response;
@@ -75,6 +96,10 @@ async function callCloudflare(messages) {
     throw new Error("Cloudflare AI returned no text");
   }
   return out;
+}
+
+export function selectNextModel(models, deadModels) {
+  return models.find((m) => !deadModels.has(m)) || null;
 }
 
 /**
@@ -273,7 +298,7 @@ function pad(n) {
   return String(n).padStart(2, "0");
 }
 
-function buildArticle(title, content, imagePrompt, responseTime) {
+function buildArticle(title, content, imagePrompt, responseTime, model) {
   const now = new Date();
   return {
     _id: Math.floor(1000000 + Math.random() * 8999999),
@@ -289,47 +314,74 @@ function buildArticle(title, content, imagePrompt, responseTime) {
     _videosrc: "None",
     _videowth: "None",
     _videohgt: "None",
-    _model: CF_MODEL,
-    _response_time: responseTime,
     _provider: "cloudflare",
+    _model: model,
+    _response_time: responseTime,
   };
 }
 
-async function generateOne(queryText, corpus) {
+async function generateOne(queryText, corpus, shared) {
   const messages = buildMessages(queryText, corpus);
+  const articleStart = Date.now();
   let lastError = null;
 
-  for (let attempt = 0; attempt < MAX_GEN_RETRIES; attempt++) {
-    try {
-      const start = Date.now();
-      const raw = await callCloudflare(messages);
-      const elapsed = (Date.now() - start) / 1000;
+  for (const model of TEXT_MODELS) {
+    if (shared.deadModels.has(model)) continue;
+    if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
+      throw new Error("Article generation time budget exceeded");
+    }
 
-      const { title, content, imagePrompt } = parseArticle(raw);
-      const relevant = isRelevant(title, content, queryText);
+    const modelStart = Date.now();
+    let lastModelStatus = null;
+    let attempts = 0;
 
-      if (acceptsArticle(title, content)) {
-        return buildArticle(title, content, imagePrompt, elapsed);
+    for (let attempt = 0; attempt < MAX_MODEL_ATTEMPTS; attempt++) {
+      if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
+        throw new Error("Article generation time budget exceeded");
       }
 
-      console.error(
-        `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length}, relevant=${relevant}, raw=${raw.slice(0, 200).replace(/\s+/g, " ")})`
-      );
-    } catch (err) {
-      lastError = err;
-      console.error(
-        `[api/generate-text] attempt ${attempt + 1}: provider/parse error:`,
-        err && err.message ? err.message : err
-      );
+      attempts++;
+      try {
+        const callStart = Date.now();
+        const raw = await callCloudflare(messages, model);
+        const elapsed = (Date.now() - callStart) / 1000;
+
+        const { title, content, imagePrompt } = parseArticle(raw);
+        const relevant = isRelevant(title, content, queryText);
+
+        if (acceptsArticle(title, content)) {
+          if (elapsed * 1000 > SLOW_MODEL_THRESHOLD_MS) {
+            shared.slowModels.add(model);
+          }
+          shared.modelsTried.set(model, { attempts, lastStatus: 200 });
+          return buildArticle(title, content, imagePrompt, elapsed, model);
+        }
+
+        console.error(
+          `[api/generate-text] model=${model} attempt=${attempt + 1}: malformed output (title=${title.length}, content=${content.length}, relevant=${relevant}, raw=${raw.slice(0, 200).replace(/\s+/g, " ")})`
+        );
+      } catch (err) {
+        lastError = err;
+        lastModelStatus = err.status ?? null;
+        console.error(
+          `[api/generate-text] model=${model} attempt=${attempt + 1}: provider/parse error:`,
+          err && err.message ? err.message : err
+        );
+
+        if (err.status === 429) {
+          shared.rateLimitedModels.add(model);
+          shared.deadModels.add(model);
+          shared.modelsTried.set(model, { attempts, lastStatus: 429, lastError: err.message });
+          break; // advance to next model immediately
+        }
+      }
     }
+
+    shared.deadModels.add(model);
+    shared.modelsTried.set(model, { attempts, lastStatus: lastModelStatus, lastError: lastError?.message });
   }
 
-  // All retries failed. If any attempt hit a provider/parse error, surface it
-  // so the handler can return a distinct error type. Otherwise it was purely
-  // malformed output.
-  if (lastError) {
-    throw lastError;
-  }
+  if (lastError) throw lastError;
   return null;
 }
 
@@ -391,15 +443,24 @@ export default async function handler(req, res) {
       };
     }
 
+    const shared = {
+      deadModels: new Set(),
+      rateLimitedModels: new Set(),
+      slowModels: new Set(),
+      modelsTried: new Map(),
+    };
+
     // Generate articles in parallel.
     const settled = await Promise.allSettled(
-      Array.from({ length: count }, () => generateOne(queryText, corpus))
+      Array.from({ length: count }, () => generateOne(queryText, corpus, shared))
     );
     const articles = [];
     let lastRejection = null;
+    let modelUsed = null;
     for (const r of settled) {
       if (r.status === "fulfilled" && r.value) {
         articles.push(r.value);
+        modelUsed = modelUsed || r.value._model;
       } else if (r.status === "rejected") {
         lastRejection = r.reason;
       }
@@ -431,12 +492,13 @@ export default async function handler(req, res) {
     res.status(200).json({
       success: true,
       articles,
-      model_used: CF_MODEL,
-      available_models: [CF_MODEL],
-      rate_limited_models: [],
-      slow_models: [],
+      model_used: modelUsed,
+      available_models: TEXT_MODELS,
+      rate_limited_models: Array.from(shared.rateLimitedModels),
+      slow_models: Array.from(shared.slowModels),
       images_generated: 0,
       corpus: { sampled: corpus.exemplars.length },
+      models_tried: Object.fromEntries(shared.modelsTried),
     });
   } catch (err) {
     console.error("[api/generate-text]", err && err.message ? err.message : err);
