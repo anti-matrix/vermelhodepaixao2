@@ -5,7 +5,7 @@
  * Run: node scripts/generate-text.test.mjs
  */
 import assert from "node:assert/strict";
-import { parseArticle, computeStats, buildMessages, isRelevant } from "../api/generate-text.js";
+import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle } from "../api/generate-text.js";
 
 let passed = 0;
 function ok(name, fn) {
@@ -120,6 +120,28 @@ ok("loose relevance still rejects clearly unrelated output", () => {
   assert.equal(isRelevant("Flamengo vence clássico", "O Flamengo ganhou.", "Abc rebaixado"), false);
 });
 
+console.log("acceptsArticle:");
+ok("accepts well-formed article", () => {
+  assert.equal(acceptsArticle("Mecão vence", "O América venceu o Abc por 2x1."), true);
+});
+ok("rejects empty title", () => {
+  assert.equal(acceptsArticle("", "Conteúdo válido aqui."), false);
+});
+ok("rejects too-short content", () => {
+  assert.equal(acceptsArticle("Título ok", "curto"), false);
+});
+ok("rejects missing title", () => {
+  assert.equal(acceptsArticle("", ""), false);
+});
+ok("accepts article that isRelevant would reject", () => {
+  // This is the core regression case: an América-themed article about a
+  // gibberish/slang query should no longer be blocked by token overlap.
+  assert.equal(
+    acceptsArticle("Mecão vence o Abc", "O América de Natal derrotou o Abc por 2x1 no Estádio Nazarenão."),
+    true
+  );
+});
+
 console.log("computeStats:");
 ok("averages", () => {
   const stats = computeStats([
@@ -186,7 +208,8 @@ ok("includes topic, corpus and output format", () => {
   assert.match(msgs[0].content, /americanos/);
   assert.match(msgs[0].content, /abecedistas/);
   assert.match(msgs[0].content, /2x1/);
-  assert.match(msgs[1].content, /EXCLUSIVAMENTE sobre o tema/);
+  assert.match(msgs[1].content, /Use o tema/);
+  assert.match(msgs[1].content, /falar do América de Natal/);
   assert.match(msgs[1].content, /50 caracteres/);
   assert.match(msgs[1].content, /600 caracteres/);
 });

@@ -122,7 +122,7 @@ export function buildMessages(queryText, corpus) {
     `"${queryText}"`,
     "",
     "REGRAS OBRIGATÓRIAS:",
-    "1. O texto deve ser EXCLUSIVAMENTE sobre o tema acima. O título DEVE conter o tema ou uma referência direta a ele.",
+    "1. Use o tema acima como ponto de partida. Não é obrigatório repetir as palavras do tema no título — o texto deve falar do América de Natal no estilo do blog Vermelho de Paixão.",
     "2. Se o tema mencionar adversário, data, competição, jogador ou estádio, use esses elementos explicitamente.",
     "3. Siga o estilo dos exemplos reais: título curto (~" + targetTitle + " caracteres), conteúdo direto (~" + targetContent + " caracteres, geralmente 1 parágrafo).",
     "4. Use português brasileiro, apelidos do América e, quando relevante, do rival ABC.",
@@ -159,6 +159,16 @@ export function isRelevant(title, content, query) {
   return tokens.some((t) =>
     hayWords.some((w) => w.includes(t) || t.includes(w))
   );
+}
+
+/**
+ * Hard acceptance gate for a parsed article. Relevance is intentionally NOT
+ * part of this check — the model is allowed to creatively tie any query to
+ * the América de Natal / Vermelho de Paixão style. We only reject clearly
+ * malformed output (empty or too short).
+ */
+export function acceptsArticle(title, content) {
+  return title.length >= 5 && content.length >= 25;
 }
 
 /**
@@ -287,19 +297,38 @@ function buildArticle(title, content, imagePrompt, responseTime) {
 
 async function generateOne(queryText, corpus) {
   const messages = buildMessages(queryText, corpus);
+  let lastError = null;
 
   for (let attempt = 0; attempt < MAX_GEN_RETRIES; attempt++) {
-    const start = Date.now();
-    const raw = await callCloudflare(messages);
-    const elapsed = (start < Date.now() ? (Date.now() - start) / 1000 : 0);
+    try {
+      const start = Date.now();
+      const raw = await callCloudflare(messages);
+      const elapsed = (Date.now() - start) / 1000;
 
-    const { title, content, imagePrompt } = parseArticle(raw);
-    if (title.length >= 5 && content.length >= 25 && isRelevant(title, content, queryText)) {
-      return buildArticle(title, content, imagePrompt, elapsed);
+      const { title, content, imagePrompt } = parseArticle(raw);
+      const relevant = isRelevant(title, content, queryText);
+
+      if (acceptsArticle(title, content)) {
+        return buildArticle(title, content, imagePrompt, elapsed);
+      }
+
+      console.error(
+        `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length}, relevant=${relevant}, raw=${raw.slice(0, 200).replace(/\s+/g, " ")})`
+      );
+    } catch (err) {
+      lastError = err;
+      console.error(
+        `[api/generate-text] attempt ${attempt + 1}: provider/parse error:`,
+        err && err.message ? err.message : err
+      );
     }
-    console.error(
-      `[api/generate-text] attempt ${attempt + 1}: malformed output (title=${title.length}, content=${content.length}, relevant=${isRelevant(title, content, queryText)})`
-    );
+  }
+
+  // All retries failed. If any attempt hit a provider/parse error, surface it
+  // so the handler can return a distinct error type. Otherwise it was purely
+  // malformed output.
+  if (lastError) {
+    throw lastError;
   }
   return null;
 }
@@ -367,12 +396,35 @@ export default async function handler(req, res) {
       Array.from({ length: count }, () => generateOne(queryText, corpus))
     );
     const articles = [];
+    let lastRejection = null;
     for (const r of settled) {
-      if (r.status === "fulfilled" && r.value) articles.push(r.value);
+      if (r.status === "fulfilled" && r.value) {
+        articles.push(r.value);
+      } else if (r.status === "rejected") {
+        lastRejection = r.reason;
+      }
     }
 
     if (!articles.length) {
-      res.status(200).json({ success: false, error: "Falha ao gerar artigo: saída do modelo inválida." });
+      if (lastRejection) {
+        console.error(
+          "[api/generate-text] provider failure:",
+          lastRejection && lastRejection.message
+            ? lastRejection.message
+            : lastRejection
+        );
+        res.status(200).json({
+          success: false,
+          error: "Serviço de IA indisponível. Tente novamente.",
+          error_type: "provider_error",
+        });
+      } else {
+        res.status(200).json({
+          success: false,
+          error: "Falha ao gerar artigo: saída do modelo inválida.",
+          error_type: "model_rejection",
+        });
+      }
       return;
     }
 
