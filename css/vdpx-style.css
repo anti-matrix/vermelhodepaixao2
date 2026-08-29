@@ -38,7 +38,7 @@ body {
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
-    .card {
+    .card:not(.vdpx-mobile-card) {
         margin-left: 0.5rem;
         margin-right: 0.5rem;
     }
@@ -62,6 +62,11 @@ body {
 
 .card {
     animation: fadeIn 0.5s ease-out;
+}
+
+/* Portrait phones: feed cards use the measured search-input width */
+.vdpx-mobile-card {
+    width: var(--vdpx-card-width, 75%) !important;
 }
 
 /* Search highlight */

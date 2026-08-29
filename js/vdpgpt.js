@@ -59,7 +59,7 @@ if (vp_width > 768) {
         alert.classList.add(alert_attr[j]);
     }
 } else {
-    card_attr[1] = 'w-75';
+    card_attr[1] = 'vdpx-mobile-card';
     alert_attr[7] = 'w-75';
     for (j = 1; j < nav_attr.length; j++) {
         nav.classList.add(nav_attr[j]);
@@ -67,6 +67,27 @@ if (vp_width > 768) {
     }
     alert.classList.add('mt-3');
 }
+
+// On portrait viewports, feed cards should match the visible width of the
+// GPT search input (#isearch). We store that width in a CSS custom property
+// and apply it to .vdpx-mobile-card via CSS. Landscape phones fall back to
+// the default 75% width.
+function updateMobileCardWidth() {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const input = document.getElementById('isearch');
+    const root = document.documentElement;
+
+    if (!isPortrait || !input) {
+        root.style.removeProperty('--vdpx-card-width');
+        return;
+    }
+
+    root.style.setProperty('--vdpx-card-width', input.getBoundingClientRect().width + 'px');
+}
+
+updateMobileCardWidth();
+window.addEventListener('resize', updateMobileCardWidth);
+window.addEventListener('orientationchange', updateMobileCardWidth);
 
 // ==================== ARTICLE FUNCTIONS ====================
 

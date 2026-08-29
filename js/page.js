@@ -6,8 +6,39 @@ const ErrorMsgs = {
     error404: 'Artigo não encontrado. O link pode estar incorreto ou o artigo foi removido.'
 };
 const quemSomos = {
-    title: 'Vermelho de Paixão X - Arquivo e IA',
-    content: 'O Vermelho de Paixão X é, de primeira maneira, uma homenagem ao saudoso blog <a class="link-danger link-offset-2 link-offset-3-hover link-underline link-underline-opacity-0 link-underline-opacity-75-hover" href="vermelhodepaixao.com.br">"Vermelho de Paixão"</a>. Ficamos muito tristes com a notícia da descontinuação do Blog.<br> Nesse aplicativo há o arquivo completo das mais de 37 mil postagens do antigo site, e as notícias geradas pelo Vermelho de Paixão GPT são todas baseadas nos posts do antigo site. <br>Essa pequena aplicação é a nossa maneira de manter vivo o legado desse maravilhoso site que fez tão grande parte da história americana. <br><br> A.F.C O.H.S',
+    title: 'Quem Somos',
+    content: '' +
+        '<p class="lead">' +
+        '  O <strong>Vermelho de Paixão X</strong> é, antes de tudo, uma homenagem ao saudoso blog ' +
+        '  <a class="link-danger link-offset-2 link-underline link-underline-opacity-0 link-underline-opacity-75-hover" href="https://vermelhodepaixao.com.br" target="_blank" rel="noopener noreferrer">Vermelho de Paixão</a>. ' +
+        '  Ficamos muito tristes com a descontinuação do site e criamos esta aplicação para manter vivo o legado de um dos maiores registros da história do <strong>América Futebol Clube</strong>.' +
+        '</p>' +
+        '<h5 class="mt-4">Nossa missão</h5>' +
+        '<p>' +
+        '  Arquivar, indexar e preservar tudo o que diz respeito ao América FC, começando pelo acervo completo do antigo blog <em>Vermelho de Paixão</em>. ' +
+        '  Aqui, torcedores e pesquisadores podem explorar notícias, relembrar momentos e acompanhar novos conteúdos gerados com IA, sempre no estilo e na voz do blog original.' +
+        '</p>' +
+        '<p>' +
+        '  Nosso objetivo é que nenhuma dessas memórias se perca — e que elas fiquem cada vez mais fáceis de consultar, citar e redescobrir.' +
+        '</p>' +
+        '<h5 class="mt-4">API para desenvolvedores <span class="badge bg-danger">em andamento</span></h5>' +
+        '<p>' +
+        '  Estamos construindo uma camada de API sobre o acervo para que desenvolvedores, pesquisadores e projetos parceiros possam consultar as matérias de forma programática. ' +
+        '  Alguns endpoints já estão disponíveis:' +
+        '</p>' +
+        '<ul class="list-group list-group-flush mb-3">' +
+        '  <li class="list-group-item"><code>GET /api/archive</code> — <span class="text-success">público</span>. Busca artigos por <code>id</code>, texto (<code>q</code>) ou paginação (<code>after</code>/<code>limit</code>), consultando o banco Postgres.</li>' +
+        '  <li class="list-group-item"><code>GET /api/corpus</code> — <span class="text-success">público</span>. Retorna uma amostra de 500 artigos + estilometria do acervo, usada pelo gerador de textos.</li>' +
+        '  <li class="list-group-item"><code>GET /api/articles</code> — <span class="text-warning">chave de desenvolvedor</span>. Acesso estruturado por id, múltiplos ids, campos e busca. Requer uma das chaves <code>VPX_DEVTOOLS_KEYS</code>.</li>' +
+        '  <li class="list-group-item"><code>POST /api/generate-text</code> e <code>POST /api/generate-image</code> — camada de IA que gera novos artigos e imagens no estilo do blog.</li>' +
+        '</ul>' +
+        '<p>' +
+        '  Também estamos estudando o uso das chaves de API por usuário (já emitidas pelo sistema de contas) como mecanismo futuro de acesso para devs.' +
+        '</p>' +
+        '<div class="alert alert-light border-danger text-danger mt-4" role="alert">' +
+        '  <strong>Em breve:</strong> uma nova aba <strong>"Para devs"</strong> no menu de navegação reunindo documentação, exemplos e ferramentas para quem quiser integrar o acervo do Vermelho de Paixão X em seus próprios projetos.' +
+        '</div>' +
+        '<p class="mt-4 mb-0"><strong>A.F.C O.H.S</strong></p>',
     author: 'Equipe VdPX'
 };
 
