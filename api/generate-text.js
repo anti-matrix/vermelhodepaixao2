@@ -130,6 +130,13 @@ async function callCloudflare(messages, model) {
   return extractModelOutput(data);
 }
 
+export function isQuotaError(err) {
+  if (!err || err.status !== 429) return false;
+  const msg = String(err.message || "").toLowerCase();
+  const quotaTerms = ["credit", "billing", "quota", "daily", "neuron", "plan", "insufficient", "usage"];
+  return quotaTerms.some((term) => msg.includes(term));
+}
+
 export function selectNextModel(models, deadModels) {
   return models.find((m) => !deadModels.has(m)) || null;
 }
@@ -410,6 +417,9 @@ async function generateOne(queryText, corpus, shared) {
         );
 
         if (err.status === 429) {
+          if (isQuotaError(err)) {
+            shared.quotaExhausted = true;
+          }
           shared.rateLimitedModels.add(model);
           shared.deadModels.add(model);
           shared.modelsTried.set(model, { attempts, lastStatus: 429, lastError: err.message });
@@ -489,6 +499,7 @@ export default async function handler(req, res) {
       rateLimitedModels: new Set(),
       slowModels: new Set(),
       modelsTried: new Map(),
+      quotaExhausted: false,
     };
 
     // Generate articles in parallel.
@@ -518,12 +529,25 @@ export default async function handler(req, res) {
             : lastRejection
         );
         const isBudget = lastRejection?.code === "TIME_BUDGET_EXCEEDED";
+        const isQuota = shared.quotaExhausted;
+
+        let errorMessage;
+        let errorType;
+        if (isQuota) {
+          errorMessage = "Provedor de IA offline por limitação de uso. Tente novamente mais tarde.";
+          errorType = "quota_exhausted";
+        } else if (isBudget) {
+          errorMessage = "Tempo limite para geração do artigo excedido. Tente novamente.";
+          errorType = "time_budget_exceeded";
+        } else {
+          errorMessage = "Serviço de IA indisponível. Tente novamente.";
+          errorType = "provider_error";
+        }
+
         res.status(200).json({
           success: false,
-          error: isBudget
-            ? "Tempo limite para geração do artigo excedido. Tente novamente."
-            : "Serviço de IA indisponível. Tente novamente.",
-          error_type: isBudget ? "time_budget_exceeded" : "provider_error",
+          error: errorMessage,
+          error_type: errorType,
           models_tried: modelsTried,
         });
       } else {

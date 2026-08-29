@@ -8,6 +8,96 @@ const ErrorMsgs = {
     generating: 'Gerando artigos...',
     success: 'Artigo(s) gerado(s) com sucesso!'
 };
+const QUOTA_STORAGE_KEY = 'vdpx_quota_reset_until';
+let quotaCountdownInterval = null;
+
+function getNextUtcResetTime(now) {
+  if (!now) now = new Date();
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
+  if (reset.getTime() <= now.getTime()) {
+    reset.setUTCDate(reset.getUTCDate() + 1);
+  }
+  return reset;
+}
+
+function buildQuotaMessage(resetTime, now) {
+  if (!now) now = new Date();
+  const localTimeStr = resetTime.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const remainingMs = Math.max(0, resetTime.getTime() - now.getTime());
+  const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+  const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+  return `Provedor de IA offline até ${localTimeStr}. (Faltam ${hours}hrs e ${String(minutes).padStart(2, '0')}min) :((`;
+}
+
+function persistQuotaUntil(resetTime) {
+  try {
+    localStorage.setItem(QUOTA_STORAGE_KEY, String(resetTime.getTime()));
+  } catch (e) {
+    console.warn('[VDPx] Could not persist quota state:', e);
+  }
+}
+
+function clearQuotaState() {
+  try {
+    localStorage.removeItem(QUOTA_STORAGE_KEY);
+  } catch (e) {}
+}
+
+function getPersistedQuotaResetTime() {
+  try {
+    const raw = localStorage.getItem(QUOTA_STORAGE_KEY);
+    if (!raw) return null;
+    const ts = parseInt(raw, 10);
+    if (Number.isNaN(ts)) return null;
+    return new Date(ts);
+  } catch (e) {
+    return null;
+  }
+}
+
+function startQuotaCountdown(resetTime) {
+  if (!resetTime) resetTime = getNextUtcResetTime();
+  if (quotaCountdownInterval) {
+    clearInterval(quotaCountdownInterval);
+    quotaCountdownInterval = null;
+  }
+
+  function tick() {
+    var now = new Date();
+    if (now.getTime() >= resetTime.getTime()) {
+      clearInterval(quotaCountdownInterval);
+      quotaCountdownInterval = null;
+      clearQuotaState();
+      if (alert) alert.classList.add('hidden_');
+      return;
+    }
+    if (alert_span_msg && alert) {
+      alert_span_msg.innerHTML = buildQuotaMessage(resetTime, now);
+      alert.classList.remove('hidden_');
+    }
+  }
+
+  tick();
+  quotaCountdownInterval = setInterval(tick, 30000);
+}
+
+function checkPersistedQuota() {
+  var resetTime = getPersistedQuotaResetTime();
+  if (!resetTime) return;
+  var now = new Date();
+  if (now.getTime() >= resetTime.getTime()) {
+    clearQuotaState();
+    return;
+  }
+  var message = buildQuotaMessage(resetTime, now);
+  showAlert(message, 'error', true);
+  startQuotaCountdown(resetTime);
+}
+
 const pageUrl = "xpage.html?id=";
 
 var corpusProfile = null;
@@ -473,11 +563,11 @@ function showGenerationStatus(show, message = ErrorMsgs.generating) {
 }
 
 // Show alert message
-function showAlert(message, type = 'info') {
+function showAlert(message, type = 'info', persist) {
     if (alert && alert_span_msg) {
         alert_span_msg.innerHTML = message;
         alert.classList.remove("hidden_");
-        
+
         // Change alert class based on type
         alert.className = 'alert d-flex align-items-center rounded-1 mx-auto w-50';
         if (type === 'success') {
@@ -489,11 +579,13 @@ function showAlert(message, type = 'info') {
         } else {
             alert.classList.add('alert-primary');
         }
-        
-        // Auto-hide after 5 seconds
-        setTimeout(() => {
-            alert.classList.add("hidden_");
-        }, 5000);
+
+        // Auto-hide after 5 seconds unless persistent
+        if (!persist) {
+            setTimeout(() => {
+                alert.classList.add("hidden_");
+            }, 5000);
+        }
     }
 }
 
@@ -757,8 +849,17 @@ async function generateArticles(query) {
             }
         } else {
             showGenerationStatus(false);
-            console.error(`❌ Falha na geração: ${data.error || ErrorMsgs.generation_error}`);
-            showAlert(data.error || ErrorMsgs.generation_error, 'error');
+            if (data.error_type === 'quota_exhausted') {
+                var resetTime = getNextUtcResetTime();
+                var message = buildQuotaMessage(resetTime);
+                console.error('❌ Falha na geração: ' + message);
+                showAlert(message, 'error', true);
+                persistQuotaUntil(resetTime);
+                startQuotaCountdown(resetTime);
+            } else {
+                console.error('❌ Falha na geração: ' + (data.error || ErrorMsgs.generation_error));
+                showAlert(data.error || ErrorMsgs.generation_error, 'error');
+            }
         }
     } catch (error) {
         console.error('❌ Erro na geração:', error);
@@ -940,6 +1041,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // Initial load
     initSearchFromUrl();
+
+    // Restore persisted quota-offline notice if still active
+    checkPersistedQuota();
 });
 
 // Handle browser back/forward buttons

@@ -5,7 +5,7 @@
  * Run: node scripts/generate-text.test.mjs
  */
 import assert from "node:assert/strict";
-import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle, TEXT_MODELS, selectNextModel, extractModelOutput } from "../api/generate-text.js";
+import { parseArticle, computeStats, buildMessages, isRelevant, acceptsArticle, TEXT_MODELS, selectNextModel, extractModelOutput, isQuotaError } from "../api/generate-text.js";
 
 let passed = 0;
 function ok(name, fn) {
@@ -293,6 +293,39 @@ ok("throws when no text field is present", () => {
 
 ok("throws when content is not a string", () => {
   assert.throws(() => extractModelOutput({ result: { choices: [{ message: { content: 123 } }] } }), /no text/);
+});
+
+console.log("isQuotaError:");
+ok("429 with 'credit' keyword is quota", () => {
+  const err = new Error("Cloudflare AI error (429): [{\"message\":\"You have run out of credits\"}]");
+  err.status = 429;
+  assert.equal(isQuotaError(err), true);
+});
+ok("429 with 'daily' keyword is quota", () => {
+  const err = new Error("Cloudflare AI error (429): daily limit exceeded");
+  err.status = 429;
+  assert.equal(isQuotaError(err), true);
+});
+ok("429 with 'neuron' keyword is quota", () => {
+  const err = new Error("Cloudflare AI error (429): neuron quota exceeded");
+  err.status = 429;
+  assert.equal(isQuotaError(err), true);
+});
+ok("429 with only transient 'rate limit' is not quota", () => {
+  const err = new Error("Cloudflare AI error (429): rate limit exceeded");
+  err.status = 429;
+  assert.equal(isQuotaError(err), false);
+});
+ok("non-429 error is not quota", () => {
+  const err = new Error("Cloudflare AI error (500): internal server error");
+  err.status = 500;
+  assert.equal(isQuotaError(err), false);
+});
+ok("missing error is not quota", () => {
+  assert.equal(isQuotaError(null), false);
+});
+ok("empty-message 429 error is not quota", () => {
+  assert.equal(isQuotaError({ status: 429, message: "" }), false);
 });
 
 console.log(`\nAll ${passed} tests passed.`);
