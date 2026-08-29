@@ -232,8 +232,13 @@ ok("TEXT_MODELS is exported and non-empty", () => {
   assert.ok(TEXT_MODELS.length > 0);
 });
 
-ok("first model is gemma-4-26b-a4b-it", () => {
-  assert.equal(TEXT_MODELS[0], "@cf/google/gemma-4-26b-a4b-it");
+ok("first model is llama-3.1-8b-instruct-fast", () => {
+  assert.equal(TEXT_MODELS[0], "@cf/meta/llama-3.1-8b-instruct-fast");
+});
+
+ok("gemma models are removed", () => {
+  assert.ok(!TEXT_MODELS.includes("@cf/google/gemma-4-26b-a4b-it"));
+  assert.ok(!TEXT_MODELS.includes("@cf/aisingapore/gemma-sea-lion-v4-27b-it"));
 });
 
 ok("legacy fast model is present", () => {
@@ -254,8 +259,8 @@ ok("deepseek replacement is present", () => {
 
 console.log("selectNextModel:");
 ok("selectNextModel returns first non-dead model and null when all dead", () => {
-  const dead = new Set(["@cf/google/gemma-4-26b-a4b-it"]);
-  assert.equal(selectNextModel(TEXT_MODELS, dead), "@cf/meta/llama-3.1-8b-instruct-fast");
+  const dead = new Set(["@cf/meta/llama-3.1-8b-instruct-fast"]);
+  assert.equal(selectNextModel(TEXT_MODELS, dead), "@cf/meta/llama-3.1-8b-instruct-fp8");
   assert.equal(selectNextModel(TEXT_MODELS, new Set(TEXT_MODELS)), null);
 });
 

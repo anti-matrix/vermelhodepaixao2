@@ -28,21 +28,19 @@ import {
 export { computeStats };
 
 export const TEXT_MODELS = [
-  "@cf/google/gemma-4-26b-a4b-it",              // OpenAI shape, observed working
-  "@cf/meta/llama-3.1-8b-instruct-fast",        // Legacy, fast, known-good fallback
-  "@cf/zai-org/glm-4.7-flash",                  // OpenAI shape, multilingual
-  "@cf/meta/llama-4-scout-17b-16e-instruct",    // Legacy, strong MoE
-  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",   // Legacy, strong
+  "@cf/meta/llama-3.1-8b-instruct-fast",        // Primary: proven production workhorse, fast, cheap, PT-capable
+  "@cf/meta/llama-3.1-8b-instruct-fp8",         // Fast FP8 variant, budget-safe fallback
+  "@cf/meta/llama-3.2-3b-instruct",             // Small, quick fallback
+  "@cf/meta/llama-3.2-1b-instruct",             // Tiny, cheapest emergency fallback
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",   // Larger quality fallback when small llamas fail
+  "@cf/meta/llama-4-scout-17b-16e-instruct",    // MoE quality fallback
+  "@cf/zai-org/glm-4.7-flash",                  // OpenAI shape, multilingual, flash = fast
   "@cf/qwen/qwen3-30b-a3b-fp8",                 // OpenAI shape
   "@cf/mistralai/mistral-small-3.1-24b-instruct", // Legacy
   "@cf/openai/gpt-oss-20b",                     // OpenAI shape
   "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", // Legacy, reasoning
   "@cf/openai/gpt-oss-120b",                    // OpenAI shape, huge/slow fallback
   "@cf/nvidia/nemotron-3-120b-a12b",            // Legacy response_text variant
-  "@cf/aisingapore/gemma-sea-lion-v4-27b-it",   // Legacy
-  "@cf/meta/llama-3.1-8b-instruct-fp8",         // Legacy
-  "@cf/meta/llama-3.2-3b-instruct",             // Legacy
-  "@cf/meta/llama-3.2-1b-instruct",             // Legacy
 ];
 
 // Multilingual instruction models (supports Portuguese) on Workers AI.
@@ -359,11 +357,11 @@ async function generateOne(queryText, corpus, shared) {
   const articleStart = Date.now();
   let lastError = null;
 
-  function checkBudget(currentAttempts = 0) {
+  function checkBudget(currentAttempts = 0, currentModel = null) {
     if (Date.now() - articleStart > MAX_ARTICLE_TIME_MS) {
       const budgetErr = new Error("Article generation time budget exceeded");
       budgetErr.code = "TIME_BUDGET_EXCEEDED";
-      shared.modelsTried.set(model, {
+      shared.modelsTried.set(currentModel, {
         attempts: currentAttempts,
         lastStatus: "timeout",
         lastError: budgetErr.message,
@@ -374,14 +372,14 @@ async function generateOne(queryText, corpus, shared) {
 
   for (const model of TEXT_MODELS) {
     if (shared.deadModels.has(model)) continue;
-    checkBudget(0);
+    checkBudget(0, model);
 
     const modelStart = Date.now();
     let lastModelStatus = null;
     let attempts = 0;
 
     for (let attempt = 0; attempt < MAX_MODEL_ATTEMPTS; attempt++) {
-      checkBudget(attempts);
+      checkBudget(attempts, model);
 
       attempts++;
       try {

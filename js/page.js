@@ -23,17 +23,7 @@ const quemSomos = {
         '</p>' +
         '<h5 class="mt-4">API para desenvolvedores <span class="badge bg-danger">em andamento</span></h5>' +
         '<p>' +
-        '  Estamos construindo uma camada de API sobre o acervo para que desenvolvedores, pesquisadores e projetos parceiros possam consultar as matérias de forma programática. ' +
-        '  Alguns endpoints já estão disponíveis:' +
-        '</p>' +
-        '<ul class="list-group list-group-flush mb-3">' +
-        '  <li class="list-group-item"><code>GET /api/archive</code> — <span class="text-success">público</span>. Busca artigos por <code>id</code>, texto (<code>q</code>) ou paginação (<code>after</code>/<code>limit</code>), consultando o banco Postgres.</li>' +
-        '  <li class="list-group-item"><code>GET /api/corpus</code> — <span class="text-success">público</span>. Retorna uma amostra de 500 artigos + estilometria do acervo, usada pelo gerador de textos.</li>' +
-        '  <li class="list-group-item"><code>GET /api/articles</code> — <span class="text-warning">chave de desenvolvedor</span>. Acesso estruturado por id, múltiplos ids, campos e busca. Requer uma das chaves <code>VPX_DEVTOOLS_KEYS</code>.</li>' +
-        '  <li class="list-group-item"><code>POST /api/generate-text</code> e <code>POST /api/generate-image</code> — camada de IA que gera novos artigos e imagens no estilo do blog.</li>' +
-        '</ul>' +
-        '<p>' +
-        '  Também estamos estudando o uso das chaves de API por usuário (já emitidas pelo sistema de contas) como mecanismo futuro de acesso para devs.' +
+        '  Estamos construindo uma camada de API sobre o acervo para que desenvolvedores, pesquisadores e projetos parceiros possam consultar as matérias de forma programática.' +
         '</p>' +
         '<div class="alert alert-light border-danger text-danger mt-4" role="alert">' +
         '  <strong>Em breve:</strong> uma nova aba <strong>"Para devs"</strong> no menu de navegação reunindo documentação, exemplos e ferramentas para quem quiser integrar o acervo do Vermelho de Paixão X em seus próprios projetos.' +

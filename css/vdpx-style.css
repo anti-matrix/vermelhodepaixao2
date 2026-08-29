@@ -64,7 +64,7 @@ body {
     animation: fadeIn 0.5s ease-out;
 }
 
-/* Portrait phones: feed cards use the measured search-input width */
+/* Portrait phones: feed cards use the measured GPT banner width */
 .vdpx-mobile-card {
     width: var(--vdpx-card-width, 75%) !important;
 }
