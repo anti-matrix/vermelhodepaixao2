@@ -90,13 +90,23 @@ async function fetchImage(prompt, style) {
     const MAX_RETRIES = 5;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const started = performance.now();
+        console.info(`[seeandtype] POST /api/generate-image (try ${attempt}/${MAX_RETRIES})`, { prompt, style });
+
         const res = await fetch("/api/generate-image", {
             method : "POST",
             headers: { "Content-Type": "application/json" },
             body   : JSON.stringify({ prompt, style }),
         });
+        const ms = Math.round(performance.now() - started);
 
-        if (res.ok) return res.json();
+        if (res.ok) {
+            console.info(`[seeandtype] image OK in ${ms} ms`);
+            return res.json();
+        }
+
+        const errBody = await res.text().catch(() => "");
+        console.warn(`[seeandtype] image FAILED: HTTP ${res.status} in ${ms} ms`, { prompt, style, response: errBody });
 
         if (res.status === 502 && attempt < MAX_RETRIES) {
             await new Promise(r => setTimeout(r, 500));
@@ -322,6 +332,10 @@ async function nextRound() {
 
     currentWord = pickWord();
     const style = randomItem(currentWord.styles || STYLES);
+    console.info(
+        `[seeandtype] new round: "${currentWord.pt}" (id ${currentWord.id}, ${currentWord.category}, style ${style})`,
+        { word: currentWord, style }
+    );
 
     try {
         const data = await fetchImage(currentWord.prompt, style);

@@ -40,6 +40,9 @@ export default async function handler(req, res) {
 
     const fullPrompt = `${prompt}, ${styleDescription}. ${suffix}`;
 
+    // One line per request in Vercel runtime logs (vercel logs -q 'requestPath:*generate-image*')
+    console.log("[api/generate-image] request", JSON.stringify({ prompt, style, context: context || "seeandtype", fullPrompt }));
+
     const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`;
 
     const apiRes = await fetch(cfUrl, {
@@ -54,7 +57,7 @@ export default async function handler(req, res) {
 
     if (!apiRes.ok) {
       const errBody = await apiRes.text();
-      console.error("[api/generate-image] Cloudflare error:", apiRes.status, errBody);
+      console.error("[api/generate-image] Cloudflare error:", apiRes.status, errBody, "| prompt:", JSON.stringify(fullPrompt));
       res.status(502).json({ error: "Image generation failed", detail: errBody });
       return;
     }
