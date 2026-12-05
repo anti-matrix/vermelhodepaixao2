@@ -31,6 +31,12 @@
             max-width: 480px;
             width: 100%;
             text-align: center;
+            animation: gameIn 0.5s ease-out both;
+        }
+
+        @keyframes gameIn {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
         }
 
         #score {
@@ -79,9 +85,52 @@
             object-fit: cover;
         }
 
+        #image-wrapper img.reveal {
+            animation: imgReveal 0.5s ease-out both;
+        }
+
+        #image-wrapper img.fade-out {
+            animation: imgFadeOut 0.25s ease-in forwards;
+        }
+
+        @keyframes imgReveal {
+            from { opacity: 0; transform: scale(0.9); filter: blur(8px); }
+            to   { opacity: 1; transform: scale(1);   filter: blur(0);   }
+        }
+
+        @keyframes imgFadeOut {
+            from { opacity: 1; transform: scale(1);    }
+            to   { opacity: 0; transform: scale(0.97); }
+        }
+
         #loading {
             font-size: 1rem;
             color: #999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .loading-dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .loading-dots span {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #c8a2c8;
+            animation: dotBounce 1s ease-in-out infinite;
+        }
+
+        .loading-dots span:nth-child(2) { animation-delay: 0.15s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+        @keyframes dotBounce {
+            0%, 80%, 100% { transform: translateY(0);     opacity: 0.5; }
+            40%           { transform: translateY(-10px); opacity: 1;   }
         }
 
         #answer-input {
@@ -111,17 +160,102 @@
             animation: shake 0.3s;
         }
 
+        #answer-input.correct.glow {
+            animation: glowPulse 0.8s ease-out;
+        }
+
+        @keyframes glowPulse {
+            0%   { box-shadow: 0 0 0 0    rgba(102, 187, 106, 0.7); }
+            50%  { box-shadow: 0 0 0 10px rgba(102, 187, 106, 0.25); }
+            100% { box-shadow: 0 0 0 16px rgba(102, 187, 106, 0);   }
+        }
+
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
             25%      { transform: translateX(-8px); }
             75%      { transform: translateX(8px); }
         }
 
-        #feedback {
+        #girl-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
             margin-top: 16px;
+        }
+
+        #girl-row svg.girl {
+            width: 110px;
+            height: auto;
+            flex-shrink: 0;
+            display: block;
+        }
+
+        #bubble {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 56px;
+            background: #f5ecfa;
+            border: 2px solid #d9c3ea;
+            border-radius: 16px;
+            padding: 12px 16px;
+            overflow-wrap: anywhere;
+        }
+
+        /* Tail pointing left toward the girl: border triangle + fill triangle */
+        #bubble::before,
+        #bubble::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            transform: translateY(-50%);
+        }
+
+        #bubble::before {
+            left: -12px;
+            border-width: 9px 12px 9px 0;
+            border-color: transparent #d9c3ea transparent transparent;
+        }
+
+        #bubble::after {
+            left: -8px;
+            border-width: 7px 9px 7px 0;
+            border-color: transparent #f5ecfa transparent transparent;
+        }
+
+        #bubble.pop {
+            animation: bubblePop 0.3s ease-out;
+        }
+
+        @keyframes bubblePop {
+            0%   { transform: scale(0.85); }
+            60%  { transform: scale(1.05); }
+            100% { transform: scale(1);    }
+        }
+
+        #feedback {
             font-size: 1.2rem;
             min-height: 32px;
             font-weight: bold;
+            color: #6d4c7d;
+        }
+
+        .reveal-word {
+            white-space: nowrap;
+        }
+
+        .reveal-letter {
+            display: inline-block;
+            white-space: pre;
+            animation: letterDrop 0.35s cubic-bezier(.3, 1.5, .5, 1) both;
+        }
+
+        @keyframes letterDrop {
+            from { opacity: 0; transform: translateY(-18px); }
+            to   { opacity: 1; transform: translateY(0);     }
         }
 
         #feedback.correct { color: #43a047; }
@@ -131,6 +265,75 @@
             margin-top: 8px;
             font-size: 0.9rem;
             color: #aaa;
+        }
+
+        #score-value {
+            display: inline-block;
+        }
+
+        #score-value.bump {
+            animation: scoreBump 0.35s ease-out;
+        }
+
+        @keyframes scoreBump {
+            0%   { transform: scale(1);   }
+            50%  { transform: scale(1.35); color: #f9a825; }
+            100% { transform: scale(1);   }
+        }
+
+        /* Confetti burst (pieces are appended to <body>) */
+        .confetti {
+            position: fixed;
+            width: 8px;
+            height: 12px;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 1000;
+            animation: confettiBurst 0.9s cubic-bezier(.15, .7, .4, 1) forwards;
+        }
+
+        @keyframes confettiBurst {
+            0%   { opacity: 1; transform: translate(-50%, -50%) rotate(0deg); }
+            75%  { opacity: 1; }
+            100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)); }
+        }
+
+        /* Coin copy that flies to the score (moved with the Web Animations API) */
+        .coin-flyer {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 24px;
+            height: 24px;
+            pointer-events: none;
+            z-index: 1001;
+        }
+
+        /* Small phones: give the content a bit more room */
+        @media (max-width: 479px) {
+            body  { padding: 12px; }
+            #game { padding: 20px 16px; }
+        }
+
+        @media (min-width: 480px) {
+            #girl-row svg.girl { width: 130px; }
+            #bubble { margin-bottom: 66px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #game,
+            #image-wrapper img.reveal,
+            #image-wrapper img.fade-out,
+            .loading-dots span,
+            #answer-input.correct.glow,
+            #bubble.pop,
+            .reveal-letter,
+            #score-value.bump,
+            .confetti {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                animation-delay: 0s !important;
+            }
         }
     </style>
 </head>
@@ -147,7 +350,10 @@
         </div>
 
         <div id="image-wrapper">
-            <span id="loading">Carregando imagem...</span>
+            <div id="loading">
+                <div class="loading-dots"><span></span><span></span><span></span></div>
+                Carregando imagem...
+            </div>
         </div>
 
         <input
@@ -160,7 +366,164 @@
             spellcheck="false"
         />
 
-        <div id="feedback"></div>
+        <div id="girl-row">
+            <svg class="girl" viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Menina de vestido lilás">
+              <style>
+                .girl .pose-up, .girl .pose-down, .girl .face-happy, .girl .face-sad,
+                .girl .sparkles, .girl .drop { opacity: 0; }
+                .girl * { transform-box: view-box; }
+
+                /* idle */
+                .girl .figure { transform-origin: 60px 162px; animation: girl-sway 3.2s ease-in-out infinite; }
+                .girl .eyes   { transform-origin: 60px 50px;  animation: girl-blink 4s infinite; }
+
+                /* happy = thumbs up */
+                .girl.happy .pose-idle-r, .girl.happy .face-neutral { opacity: 0; }
+                .girl.happy .pose-up, .girl.happy .face-happy, .girl.happy .sparkles { opacity: 1; }
+                .girl.happy .figure { animation: girl-jump .6s ease-out; }
+                .girl.happy .pose-up { transform-origin: 76px 84px; animation: girl-thumb-in .5s cubic-bezier(.3,1.6,.5,1); }
+                .girl.happy .pigtail-l { transform-origin: 36px 44px; animation: girl-swing .6s ease-out; }
+                .girl.happy .pigtail-r { transform-origin: 84px 44px; animation: girl-swing .6s ease-out reverse; }
+                .girl.happy .sparkles path { transform-origin: center; transform-box: fill-box; animation: girl-twinkle .7s ease-out both; }
+                .girl.happy .sparkles path:nth-child(2) { animation-delay: .1s; }
+                .girl.happy .sparkles path:nth-child(3) { animation-delay: .2s; }
+
+                /* sad = thumbs down */
+                .girl.sad .pose-idle-r, .girl.sad .face-neutral { opacity: 0; }
+                .girl.sad .pose-down, .girl.sad .face-sad, .girl.sad .drop { opacity: 1; }
+                .girl.sad .head { transform-origin: 60px 74px; animation: girl-shake .6s ease-in-out; }
+                .girl.sad .pose-down { transform-origin: 76px 84px; animation: girl-thumb-down-in .5s cubic-bezier(.3,1.6,.5,1); }
+                .girl.sad .drop { animation: girl-drop 1s ease-in; }
+
+                @keyframes girl-sway  { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+                @keyframes girl-blink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+                @keyframes girl-jump  { 0% { transform: translateY(0) scaleY(1); } 15% { transform: translateY(0) scaleY(.92); }
+                                        45% { transform: translateY(-14px) scaleY(1.04); } 80% { transform: translateY(0) scaleY(.95); }
+                                        100% { transform: translateY(0) scaleY(1); } }
+                @keyframes girl-thumb-in { 0% { transform: rotate(50deg) scale(.6); } 70% { transform: rotate(-8deg) scale(1.05); }
+                                           100% { transform: rotate(0) scale(1); } }
+                @keyframes girl-thumb-down-in { 0% { transform: rotate(-40deg) scale(.6); } 70% { transform: rotate(6deg) scale(1.05); }
+                                                100% { transform: rotate(0) scale(1); } }
+                @keyframes girl-swing { 0%,100% { transform: rotate(0); } 40% { transform: rotate(14deg); } 70% { transform: rotate(-8deg); } }
+                @keyframes girl-twinkle { 0% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1.3) rotate(45deg); opacity: 1; }
+                                          100% { transform: scale(1) rotate(90deg); opacity: 1; } }
+                @keyframes girl-shake { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 40% { transform: rotate(8deg); }
+                                        60% { transform: rotate(-6deg); } 80% { transform: rotate(4deg); } }
+                @keyframes girl-drop  { 0% { transform: translateY(-4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(6px); opacity: 1; } }
+
+                @media (prefers-reduced-motion: reduce) {
+                  .girl * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+                }
+              </style>
+
+              <g class="figure" stroke="#5a3d2b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+                <!-- pigtails (behind head) -->
+                <g class="pigtail-l">
+                  <ellipse cx="29" cy="60" rx="8" ry="15" fill="#6b3f1f" transform="rotate(18 29 60)"/>
+                  <path d="M30 38 l-9 -6 v12 z M30 38 l9 -6 v12 z" fill="#b388d6"/>
+                  <circle cx="30" cy="38" r="3" fill="#9c6cc4"/>
+                </g>
+                <g class="pigtail-r">
+                  <ellipse cx="91" cy="60" rx="8" ry="15" fill="#6b3f1f" transform="rotate(-18 91 60)"/>
+                  <path d="M90 38 l-9 -6 v12 z M90 38 l9 -6 v12 z" fill="#b388d6"/>
+                  <circle cx="90" cy="38" r="3" fill="#9c6cc4"/>
+                </g>
+
+                <!-- legs + shoes -->
+                <rect x="48" y="136" width="8" height="20" rx="3" fill="#ffd9b8"/>
+                <rect x="64" y="136" width="8" height="20" rx="3" fill="#ffd9b8"/>
+                <ellipse cx="51" cy="158" rx="7.5" ry="4.5" fill="#7e57c2"/>
+                <ellipse cx="69" cy="158" rx="7.5" ry="4.5" fill="#7e57c2"/>
+
+                <!-- dress -->
+                <path d="M46 76 L74 76 Q79 77 80 84 L91 137 Q60 146 29 137 L40 84 Q41 77 46 76 Z" fill="#c8a2c8"/>
+                <path d="M32 129 Q60 137 88 129" fill="none" stroke="#ead9f2" stroke-width="4"/>
+                <path d="M41 94 Q60 99 79 94 L80 100 Q60 105 40 100 Z" fill="#a57fbf"/>
+                <path d="M60 99 l-7 -5 v10 z M60 99 l7 -5 v10 z" fill="#9c6cc4"/>
+                <path d="M51 76 Q55 84 60 79 Q65 84 69 76 Z" fill="#fff"/>
+
+                <!-- left arm (always idle) -->
+                <line x1="44" y1="84" x2="31" y2="110" stroke="#5a3d2b" stroke-width="9"/>
+                <line x1="44" y1="84" x2="31" y2="110" stroke="#ffd9b8" stroke-width="6"/>
+                <circle cx="30" cy="112" r="4.5" fill="#ffd9b8"/>
+
+                <!-- right arm: idle -->
+                <g class="pose-idle-r">
+                  <line x1="76" y1="84" x2="89" y2="110" stroke="#5a3d2b" stroke-width="9"/>
+                  <line x1="76" y1="84" x2="89" y2="110" stroke="#ffd9b8" stroke-width="6"/>
+                  <circle cx="90" cy="112" r="4.5" fill="#ffd9b8"/>
+                </g>
+
+                <!-- right arm: thumbs up -->
+                <g class="pose-up">
+                  <path d="M76 84 L90 90 L95 70" fill="none" stroke="#5a3d2b" stroke-width="9"/>
+                  <path d="M76 84 L90 90 L95 70" fill="none" stroke="#ffd9b8" stroke-width="6"/>
+                  <rect x="92.5" y="47" width="6" height="16" rx="3" fill="#ffd9b8"/>
+                  <rect x="88" y="59" width="15" height="14" rx="5" fill="#ffd9b8"/>
+                  <path d="M91 64 h9 M91 68 h9" stroke-width="1"/>
+                </g>
+
+                <!-- right arm: thumbs down -->
+                <g class="pose-down">
+                  <path d="M76 84 L91 97 L99 99" fill="none" stroke="#5a3d2b" stroke-width="9"/>
+                  <path d="M76 84 L91 97 L99 99" fill="none" stroke="#ffd9b8" stroke-width="6"/>
+                  <rect x="99.5" y="103" width="6" height="16" rx="3" fill="#ffd9b8"/>
+                  <rect x="95" y="92" width="15" height="14" rx="5" fill="#ffd9b8"/>
+                  <path d="M98 96 h9 M98 100 h9" stroke-width="1"/>
+                </g>
+
+                <!-- puffy sleeves -->
+                <circle cx="44" cy="82" r="7" fill="#c8a2c8"/>
+                <circle cx="76" cy="82" r="7" fill="#c8a2c8"/>
+
+                <!-- head -->
+                <g class="head">
+                  <rect x="55" y="68" width="10" height="9" fill="#ffd9b8" stroke="none"/>
+                  <circle cx="60" cy="48" r="26" fill="#ffd9b8"/>
+                  <path d="M34 46 Q34 20 60 20 Q86 20 86 46 Q80 34 68 36 Q63 29 56 36 Q44 32 34 46 Z" fill="#6b3f1f"/>
+                  <circle cx="47" cy="58" r="4" fill="#f8a5b5" stroke="none" opacity=".7"/>
+                  <circle cx="73" cy="58" r="4" fill="#f8a5b5" stroke="none" opacity=".7"/>
+
+                  <g class="face-neutral">
+                    <g class="eyes" fill="#3b2a20" stroke="none">
+                      <ellipse cx="51" cy="50" rx="2.8" ry="3.8"/>
+                      <ellipse cx="69" cy="50" rx="2.8" ry="3.8"/>
+                      <circle cx="52" cy="48.6" r="1" fill="#fff"/>
+                      <circle cx="70" cy="48.6" r="1" fill="#fff"/>
+                    </g>
+                    <path d="M53 60 Q60 66 67 60" fill="none"/>
+                  </g>
+
+                  <g class="face-happy">
+                    <path d="M47 51 Q51 45 55 51 M65 51 Q69 45 73 51" fill="none" stroke-width="2"/>
+                    <path d="M52 59 Q60 59 68 59 Q66 69 60 69 Q54 69 52 59 Z" fill="#c0392b"/>
+                    <path d="M55.5 66 Q60 63 64.5 66 Q62 69 60 69 Q58 69 55.5 66 Z" fill="#f28b9b" stroke="none"/>
+                  </g>
+
+                  <g class="face-sad">
+                    <path d="M46 45 L54 41.5 M74 45 L66 41.5" fill="none" stroke-width="2"/>
+                    <g fill="#3b2a20" stroke="none">
+                      <ellipse cx="51" cy="51" rx="2.6" ry="3.2"/>
+                      <ellipse cx="69" cy="51" rx="2.6" ry="3.2"/>
+                    </g>
+                    <path d="M53 64 Q60 58 67 64" fill="none"/>
+                  </g>
+
+                  <path class="drop" d="M84 30 Q88 37 84 39 Q80 37 84 30 Z" fill="#8ecbf0" stroke="#4a90c2" stroke-width="1"/>
+                </g>
+              </g>
+
+              <!-- sparkles (thumbs up only) -->
+              <g class="sparkles" fill="#ffd54f" stroke="#f9a825" stroke-width="1">
+                <path d="M106 34 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/>
+                <path d="M14 30 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+                <path d="M110 70 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5 z"/>
+              </g>
+            </svg>
+            <div id="bubble">
+                <div id="feedback" aria-live="polite">Hmm, deixa eu pensar...</div>
+            </div>
+        </div>
         <div id="hint">Clique na caixa, digite a palavra e aperte Enter</div>
     </div>
 

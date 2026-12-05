@@ -9,6 +9,8 @@ const kv = new Redis({
   token: process.env.KV_REST_API_TOKEN,
 });
 
+const POINTS_PER_CORRECT = 10;
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin",  "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -30,8 +32,8 @@ export default async function handler(req, res) {
       const { userId } = req.body;
       if (!userId) { res.status(400).json({ error: "Missing 'userId'" }); return; }
 
-      // Atomic increment of the play counter
-      const newScore = await kv.incr(`score:${userId}`);
+      // Atomic increment: each correct answer is worth POINTS_PER_CORRECT coins
+      const newScore = await kv.incrby(`score:${userId}`, POINTS_PER_CORRECT);
       res.status(200).json({ score: newScore });
       return;
     }

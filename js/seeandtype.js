@@ -20,6 +20,13 @@ const feedback     = document.getElementById("feedback");
 const scoreValue   = document.getElementById("score-value");
 const coinIcon     = document.getElementById("coin-icon");
 const hint         = document.getElementById("hint");
+const bubble       = document.getElementById("bubble");
+const girl         = document.querySelector("#girl-row svg.girl");
+
+const LOADING_HTML =
+    '<div id="loading"><div class="loading-dots"><span></span><span></span><span></span></div>Carregando imagem...</div>';
+const CONFETTI_COLORS = ["#c8a2c8", "#ffd54f", "#66bb6a", "#f8a5b5"];
+const reducedMotion   = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Sounds ─────────────────────────────────────────────────────
 // Missing files fail silently — drop your mp3s in /sounds/ and they'll just work.
@@ -87,9 +94,121 @@ async function fetchImage(prompt, style) {
     }
 }
 
+/** Remove a class, force a reflow, and add it back so its CSS animation replays. */
+function replayClass(el, cls) {
+    el.classList.remove(cls);
+    void el.getBoundingClientRect();
+    el.classList.add(cls);
+}
+
 function setFeedback(text, type) {
     feedback.textContent = text;
     feedback.className = type || "";
+    if (text) replayClass(bubble, "pop");
+}
+
+/** "A resposta era: " + the word, one letter at a time. */
+function showAnswerReveal(word) {
+    feedback.textContent = "A resposta era: ";
+    feedback.className = "wrong";
+    const wordEl = document.createElement("span");
+    wordEl.className = "reveal-word"; // keeps the word on one line
+    feedback.appendChild(wordEl);
+    [...word].forEach((ch, i) => {
+        const span = document.createElement("span");
+        span.className = "reveal-letter";
+        span.textContent = ch;
+        span.style.animationDelay = `${i * 80}ms`;
+        wordEl.appendChild(span);
+    });
+    replayClass(bubble, "pop");
+}
+
+// ── Girl character ─────────────────────────────────────────────
+
+let girlTimer = null;
+
+/** pose: "idle" | "happy" | "sad". Restarts the animation even if the pose repeats. */
+function setGirlPose(pose) {
+    clearTimeout(girlTimer);
+    girlTimer = null;
+    if (!girl) return;
+    girl.classList.remove("happy", "sad");
+    void girl.getBoundingClientRect(); // force reflow so the same pose replays
+    if (pose === "happy" || pose === "sad") girl.classList.add(pose);
+}
+
+// ── Celebration effects ────────────────────────────────────────
+
+function centerOf(el) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+function popCoin() {
+    replayClass(coinIcon, "pop");
+}
+
+function burstConfetti() {
+    const { x, y } = centerOf(input);
+    for (let i = 0; i < 28; i++) {
+        const piece    = document.createElement("div");
+        const angle    = Math.random() * Math.PI * 2;
+        const distance = 60 + Math.random() * 110;
+        piece.className = "confetti";
+        piece.style.left = `${x}px`;
+        piece.style.top  = `${y}px`;
+        piece.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+        piece.style.setProperty("--dx",  `${Math.cos(angle) * distance}px`);
+        piece.style.setProperty("--dy",  `${Math.sin(angle) * distance - 30}px`);
+        piece.style.setProperty("--rot", `${Math.round(Math.random() * 1440 - 720)}deg`);
+        piece.addEventListener("animationend", () => piece.remove(), { once: true });
+        document.body.appendChild(piece);
+    }
+}
+
+/** A copy of the coin flies from the input to the score coin, then the score pops. */
+function flyCoin() {
+    const from = centerOf(input);
+    const to   = centerOf(coinIcon);
+    const half = 12; // flyer is 24px
+    const midX = (from.x + to.x) / 2 + 40;
+    const midY = Math.min(from.y, to.y) + (Math.abs(from.y - to.y) / 2) - 60;
+
+    const flyer = coinIcon.cloneNode(true);
+    flyer.removeAttribute("id");
+    flyer.classList.remove("pop");
+    flyer.classList.add("coin-flyer");
+    document.body.appendChild(flyer);
+
+    const land = () => {
+        flyer.remove();
+        popCoin();
+        replayClass(scoreValue, "bump");
+    };
+
+    if (!flyer.animate) { land(); return; }
+
+    const anim = flyer.animate([
+        { transform: `translate(${from.x - half}px, ${from.y - half}px) scale(1)`   },
+        { transform: `translate(${midX - half}px, ${midY - half}px) scale(1.3)`     },
+        { transform: `translate(${to.x - half}px, ${to.y - half}px) scale(0.8)`     },
+    ], { duration: reducedMotion.matches ? 1 : 700, easing: "ease-in-out", fill: "forwards" });
+    anim.onfinish = land;
+    anim.oncancel = land;
+}
+
+/** Fade the current image out (if any) and resolve when it's gone. */
+function fadeOutImage() {
+    const old = imageWrapper.querySelector("img");
+    if (!old) return Promise.resolve();
+    return new Promise(resolve => {
+        const done = () => { clearTimeout(fallback); resolve(); };
+        const fallback = setTimeout(done, 400); // in case animationend never fires
+        old.addEventListener("animationend", done, { once: true });
+        old.classList.remove("reveal");
+        old.classList.add("fade-out");
+    });
 }
 
 /** Read the user ID cookie. */
@@ -144,11 +263,7 @@ async function incrementScore() {
         });
         const data = await res.json();
         scoreValue.textContent = data.score;
-
-        // Little coin-pop animation on update
-        coinIcon.classList.remove("pop");
-        void coinIcon.offsetWidth; // force reflow so the animation can re-trigger
-        coinIcon.classList.add("pop");
+        // The coin pop now plays when the flying coin lands (see flyCoin).
 
     } catch (err) {
         console.error("[aprender] Erro ao salvar pontuação:", err);
@@ -166,12 +281,15 @@ async function loadWords() {
 // ── Round flow ─────────────────────────────────────────────────
 
 async function nextRound() {
+    setGirlPose("idle");
     attempts = 0;
     input.value = "";
     input.className = "";
     input.disabled = true;
-    setFeedback("", "");
-    imageWrapper.innerHTML = '<span id="loading">Carregando imagem...</span>';
+    setFeedback("Hmm, deixa eu pensar...", "");
+
+    await fadeOutImage();
+    imageWrapper.innerHTML = LOADING_HTML;
 
     currentWord = pickWord();
     const style = randomItem(STYLES);
@@ -182,9 +300,11 @@ async function nextRound() {
         const img = document.createElement("img");
         img.src = `data:${data.mimeType || "image/png"};base64,${data.base64}`;
         img.alt = "Imagem para adivinhar";
+        img.className = "reveal";
 
         imageWrapper.innerHTML = "";
         imageWrapper.appendChild(img);
+        setFeedback("Que palavra é essa?", "");
 
     } catch (err) {
         console.error("[aprender] Erro ao carregar imagem:", err);
@@ -202,13 +322,16 @@ function checkAnswer() {
 
     if (userAnswer === correct) {
         // ── Correct! ──
-        input.className = "correct";
+        input.className = "correct glow";
         setFeedback("Muito bem! 🎉", "correct");
+        setGirlPose("happy");
         input.disabled = true;
         playSound(correctSound);
+        burstConfetti();
+        flyCoin();
         incrementScore();
 
-        setTimeout(nextRound, 1500);
+        setTimeout(nextRound, 1800);
 
     } else {
         // ── Wrong ──
@@ -217,11 +340,14 @@ function checkAnswer() {
         playSound(wrongSound);
 
         if (attempts >= MAX_ATTEMPTS) {
-            setFeedback(`A resposta era: ${currentWord.pt}`, "wrong");
+            showAnswerReveal(currentWord.pt);
+            setGirlPose("sad");
             input.disabled = true;
             setTimeout(nextRound, 2500);
         } else {
             setFeedback("Tente de novo!", "wrong");
+            setGirlPose("sad");
+            girlTimer = setTimeout(() => setGirlPose("idle"), 1200);
             input.value = "";
             setTimeout(() => { input.className = ""; }, 300);
         }
