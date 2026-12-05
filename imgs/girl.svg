@@ -1,0 +1,153 @@
+<svg class="girl" viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Menina de vestido lilás">
+  <style>
+    .girl .pose-up, .girl .pose-down, .girl .face-happy, .girl .face-sad,
+    .girl .sparkles, .girl .drop { opacity: 0; }
+    .girl * { transform-box: view-box; }
+
+    /* idle */
+    .girl .figure { transform-origin: 60px 162px; animation: girl-sway 3.2s ease-in-out infinite; }
+    .girl .eyes   { transform-origin: 60px 50px;  animation: girl-blink 4s infinite; }
+
+    /* happy = thumbs up */
+    .girl.happy .pose-idle-r, .girl.happy .face-neutral { opacity: 0; }
+    .girl.happy .pose-up, .girl.happy .face-happy, .girl.happy .sparkles { opacity: 1; }
+    .girl.happy .figure { animation: girl-jump .6s ease-out; }
+    .girl.happy .pose-up { transform-origin: 76px 84px; animation: girl-thumb-in .5s cubic-bezier(.3,1.6,.5,1); }
+    .girl.happy .pigtail-l { transform-origin: 36px 44px; animation: girl-swing .6s ease-out; }
+    .girl.happy .pigtail-r { transform-origin: 84px 44px; animation: girl-swing .6s ease-out reverse; }
+    .girl.happy .sparkles path { transform-origin: center; transform-box: fill-box; animation: girl-twinkle .7s ease-out both; }
+    .girl.happy .sparkles path:nth-child(2) { animation-delay: .1s; }
+    .girl.happy .sparkles path:nth-child(3) { animation-delay: .2s; }
+
+    /* sad = thumbs down */
+    .girl.sad .pose-idle-r, .girl.sad .face-neutral { opacity: 0; }
+    .girl.sad .pose-down, .girl.sad .face-sad, .girl.sad .drop { opacity: 1; }
+    .girl.sad .head { transform-origin: 60px 74px; animation: girl-shake .6s ease-in-out; }
+    .girl.sad .pose-down { transform-origin: 76px 84px; animation: girl-thumb-down-in .5s cubic-bezier(.3,1.6,.5,1); }
+    .girl.sad .drop { animation: girl-drop 1s ease-in; }
+
+    @keyframes girl-sway  { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+    @keyframes girl-blink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+    @keyframes girl-jump  { 0% { transform: translateY(0) scaleY(1); } 15% { transform: translateY(0) scaleY(.92); }
+                            45% { transform: translateY(-14px) scaleY(1.04); } 80% { transform: translateY(0) scaleY(.95); }
+                            100% { transform: translateY(0) scaleY(1); } }
+    @keyframes girl-thumb-in { 0% { transform: rotate(50deg) scale(.6); } 70% { transform: rotate(-8deg) scale(1.05); }
+                               100% { transform: rotate(0) scale(1); } }
+    @keyframes girl-thumb-down-in { 0% { transform: rotate(-40deg) scale(.6); } 70% { transform: rotate(6deg) scale(1.05); }
+                                    100% { transform: rotate(0) scale(1); } }
+    @keyframes girl-swing { 0%,100% { transform: rotate(0); } 40% { transform: rotate(14deg); } 70% { transform: rotate(-8deg); } }
+    @keyframes girl-twinkle { 0% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1.3) rotate(45deg); opacity: 1; }
+                              100% { transform: scale(1) rotate(90deg); opacity: 1; } }
+    @keyframes girl-shake { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 40% { transform: rotate(8deg); }
+                            60% { transform: rotate(-6deg); } 80% { transform: rotate(4deg); } }
+    @keyframes girl-drop  { 0% { transform: translateY(-4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(6px); opacity: 1; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .girl * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+
+  <g class="figure" stroke="#5a3d2b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- pigtails (behind head) -->
+    <g class="pigtail-l">
+      <ellipse cx="29" cy="60" rx="8" ry="15" fill="#6b3f1f" transform="rotate(18 29 60)"/>
+      <path d="M30 38 l-9 -6 v12 z M30 38 l9 -6 v12 z" fill="#b388d6"/>
+      <circle cx="30" cy="38" r="3" fill="#9c6cc4"/>
+    </g>
+    <g class="pigtail-r">
+      <ellipse cx="91" cy="60" rx="8" ry="15" fill="#6b3f1f" transform="rotate(-18 91 60)"/>
+      <path d="M90 38 l-9 -6 v12 z M90 38 l9 -6 v12 z" fill="#b388d6"/>
+      <circle cx="90" cy="38" r="3" fill="#9c6cc4"/>
+    </g>
+
+    <!-- legs + shoes -->
+    <rect x="48" y="136" width="8" height="20" rx="3" fill="#ffd9b8"/>
+    <rect x="64" y="136" width="8" height="20" rx="3" fill="#ffd9b8"/>
+    <ellipse cx="51" cy="158" rx="7.5" ry="4.5" fill="#7e57c2"/>
+    <ellipse cx="69" cy="158" rx="7.5" ry="4.5" fill="#7e57c2"/>
+
+    <!-- dress -->
+    <path d="M46 76 L74 76 Q79 77 80 84 L91 137 Q60 146 29 137 L40 84 Q41 77 46 76 Z" fill="#c8a2c8"/>
+    <path d="M32 129 Q60 137 88 129" fill="none" stroke="#ead9f2" stroke-width="4"/>
+    <path d="M41 94 Q60 99 79 94 L80 100 Q60 105 40 100 Z" fill="#a57fbf"/>
+    <path d="M60 99 l-7 -5 v10 z M60 99 l7 -5 v10 z" fill="#9c6cc4"/>
+    <path d="M51 76 Q55 84 60 79 Q65 84 69 76 Z" fill="#fff"/>
+
+    <!-- left arm (always idle) -->
+    <line x1="44" y1="84" x2="31" y2="110" stroke="#5a3d2b" stroke-width="9"/>
+    <line x1="44" y1="84" x2="31" y2="110" stroke="#ffd9b8" stroke-width="6"/>
+    <circle cx="30" cy="112" r="4.5" fill="#ffd9b8"/>
+
+    <!-- right arm: idle -->
+    <g class="pose-idle-r">
+      <line x1="76" y1="84" x2="89" y2="110" stroke="#5a3d2b" stroke-width="9"/>
+      <line x1="76" y1="84" x2="89" y2="110" stroke="#ffd9b8" stroke-width="6"/>
+      <circle cx="90" cy="112" r="4.5" fill="#ffd9b8"/>
+    </g>
+
+    <!-- right arm: thumbs up -->
+    <g class="pose-up">
+      <path d="M76 84 L90 90 L95 70" fill="none" stroke="#5a3d2b" stroke-width="9"/>
+      <path d="M76 84 L90 90 L95 70" fill="none" stroke="#ffd9b8" stroke-width="6"/>
+      <rect x="92.5" y="47" width="6" height="16" rx="3" fill="#ffd9b8"/>
+      <rect x="88" y="59" width="15" height="14" rx="5" fill="#ffd9b8"/>
+      <path d="M91 64 h9 M91 68 h9" stroke-width="1"/>
+    </g>
+
+    <!-- right arm: thumbs down -->
+    <g class="pose-down">
+      <path d="M76 84 L91 97 L99 99" fill="none" stroke="#5a3d2b" stroke-width="9"/>
+      <path d="M76 84 L91 97 L99 99" fill="none" stroke="#ffd9b8" stroke-width="6"/>
+      <rect x="99.5" y="103" width="6" height="16" rx="3" fill="#ffd9b8"/>
+      <rect x="95" y="92" width="15" height="14" rx="5" fill="#ffd9b8"/>
+      <path d="M98 96 h9 M98 100 h9" stroke-width="1"/>
+    </g>
+
+    <!-- puffy sleeves -->
+    <circle cx="44" cy="82" r="7" fill="#c8a2c8"/>
+    <circle cx="76" cy="82" r="7" fill="#c8a2c8"/>
+
+    <!-- head -->
+    <g class="head">
+      <rect x="55" y="68" width="10" height="9" fill="#ffd9b8" stroke="none"/>
+      <circle cx="60" cy="48" r="26" fill="#ffd9b8"/>
+      <path d="M34 46 Q34 20 60 20 Q86 20 86 46 Q80 34 68 36 Q63 29 56 36 Q44 32 34 46 Z" fill="#6b3f1f"/>
+      <circle cx="47" cy="58" r="4" fill="#f8a5b5" stroke="none" opacity=".7"/>
+      <circle cx="73" cy="58" r="4" fill="#f8a5b5" stroke="none" opacity=".7"/>
+
+      <g class="face-neutral">
+        <g class="eyes" fill="#3b2a20" stroke="none">
+          <ellipse cx="51" cy="50" rx="2.8" ry="3.8"/>
+          <ellipse cx="69" cy="50" rx="2.8" ry="3.8"/>
+          <circle cx="52" cy="48.6" r="1" fill="#fff"/>
+          <circle cx="70" cy="48.6" r="1" fill="#fff"/>
+        </g>
+        <path d="M53 60 Q60 66 67 60" fill="none"/>
+      </g>
+
+      <g class="face-happy">
+        <path d="M47 51 Q51 45 55 51 M65 51 Q69 45 73 51" fill="none" stroke-width="2"/>
+        <path d="M52 59 Q60 59 68 59 Q66 69 60 69 Q54 69 52 59 Z" fill="#c0392b"/>
+        <path d="M55.5 66 Q60 63 64.5 66 Q62 69 60 69 Q58 69 55.5 66 Z" fill="#f28b9b" stroke="none"/>
+      </g>
+
+      <g class="face-sad">
+        <path d="M46 45 L54 41.5 M74 45 L66 41.5" fill="none" stroke-width="2"/>
+        <g fill="#3b2a20" stroke="none">
+          <ellipse cx="51" cy="51" rx="2.6" ry="3.2"/>
+          <ellipse cx="69" cy="51" rx="2.6" ry="3.2"/>
+        </g>
+        <path d="M53 64 Q60 58 67 64" fill="none"/>
+      </g>
+
+      <path class="drop" d="M84 30 Q88 37 84 39 Q80 37 84 30 Z" fill="#8ecbf0" stroke="#4a90c2" stroke-width="1"/>
+    </g>
+  </g>
+
+  <!-- sparkles (thumbs up only) -->
+  <g class="sparkles" fill="#ffd54f" stroke="#f9a825" stroke-width="1">
+    <path d="M106 34 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z"/>
+    <path d="M14 30 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+    <path d="M110 70 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5 z"/>
+  </g>
+</svg>
