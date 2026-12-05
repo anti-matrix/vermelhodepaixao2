@@ -47,7 +47,19 @@ function normalize(str) {
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
+        .replace(/-/g, " ")
+        .replace(/\s+/g, " ")
         .trim();
+}
+
+/** True if the answer matches pt or any alt, allowing a simple singular/plural "s" difference. */
+function isCorrectAnswer(answer, word) {
+    const a = normalize(answer);
+    if (!a) return false;
+    return [word.pt, ...(word.alt || [])].some(target => {
+        const t = normalize(target);
+        return a === t || a === t + "s" || t === a + "s";
+    });
 }
 
 function randomItem(arr) {
@@ -292,7 +304,7 @@ async function nextRound() {
     imageWrapper.innerHTML = LOADING_HTML;
 
     currentWord = pickWord();
-    const style = randomItem(STYLES);
+    const style = randomItem(currentWord.styles || STYLES);
 
     try {
         const data = await fetchImage(currentWord.prompt, style);
@@ -315,12 +327,9 @@ async function nextRound() {
 }
 
 function checkAnswer() {
-    const userAnswer = normalize(input.value);
-    const correct    = normalize(currentWord.pt);
+    if (!normalize(input.value)) return;
 
-    if (!userAnswer) return;
-
-    if (userAnswer === correct) {
+    if (isCorrectAnswer(input.value, currentWord)) {
         // ── Correct! ──
         input.className = "correct glow";
         setFeedback("Muito bem! 🎉", "correct");
