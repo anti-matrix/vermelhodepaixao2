@@ -287,6 +287,19 @@
             100% { transform: scale(1);   }
         }
 
+        /* Points deducted after a missed word */
+        #score-value.penalty {
+            animation: scorePenalty 0.6s ease-out;
+        }
+
+        @keyframes scorePenalty {
+            0%, 100% { transform: translateX(0);    color: inherit; }
+            20%      { transform: translateX(-4px); color: #e53935; }
+            40%      { transform: translateX(4px);  color: #e53935; }
+            60%      { transform: translateX(-3px); color: #e53935; }
+            80%      { transform: translateX(2px);  color: #e53935; }
+        }
+
         /* Confetti burst (pieces are appended to <body>) */
         .confetti {
             position: fixed;
@@ -354,6 +367,7 @@
             #bubble.pop,
             .reveal-letter,
             #score-value.bump,
+            #score-value.penalty,
             .confetti {
                 animation-duration: 0.01ms !important;
                 animation-iteration-count: 1 !important;

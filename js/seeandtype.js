@@ -8,7 +8,7 @@ let words = [];
 let currentWord = null;
 let userId = null;
 let attempts = 0;
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 5;
 let streakCategory = null;
 let streakCount = 0;
 const MAX_CONSECUTIVE_CATEGORY = 3;
@@ -282,6 +282,23 @@ async function incrementScore() {
     }
 }
 
+/** Word missed after all attempts: the server deducts PENALTY_POINTS (never below 0). */
+async function deductScore() {
+    try {
+        const res = await fetch("/api/score", {
+            method : "POST",
+            headers: { "Content-Type": "application/json" },
+            body   : JSON.stringify({ userId, action: "penalty" }),
+        });
+        const data = await res.json();
+        scoreValue.textContent = data.score;
+        replayClass(scoreValue, "penalty");
+
+    } catch (err) {
+        console.error("[aprender] Erro ao descontar pontuação:", err);
+    }
+}
+
 // ── Load word bank ─────────────────────────────────────────────
 
 async function loadWords() {
@@ -352,9 +369,11 @@ function checkAnswer() {
             showAnswerReveal(currentWord.pt);
             setGirlPose("sad");
             input.disabled = true;
+            deductScore();
             setTimeout(nextRound, 2500);
         } else {
-            setFeedback("Tente de novo!", "wrong");
+            const left = MAX_ATTEMPTS - attempts;
+            setFeedback(left === 1 ? "Tente de novo! Última chance!" : `Tente de novo! Restam ${left} chances`, "wrong");
             setGirlPose("sad");
             girlTimer = setTimeout(() => setGirlPose("idle"), 1200);
             input.value = "";

@@ -10,6 +10,16 @@ const kv = new Redis({
 });
 
 const POINTS_PER_CORRECT = 10;
+const PENALTY_POINTS     = 5;
+
+// DECRBY with a floor at 0, in one atomic step on the Redis side
+const PENALTY_SCRIPT = `
+local v = redis.call("DECRBY", KEYS[1], ARGV[1])
+if v < 0 then
+  redis.call("SET", KEYS[1], 0)
+  v = 0
+end
+return v`;
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin",  "*");
@@ -29,8 +39,15 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "POST") {
-      const { userId } = req.body;
+      const { userId, action } = req.body;
       if (!userId) { res.status(400).json({ error: "Missing 'userId'" }); return; }
+
+      // Missed word (all attempts used): deduct PENALTY_POINTS, never below 0 (atomic)
+      if (action === "penalty") {
+        const newScore = await kv.eval(PENALTY_SCRIPT, [`score:${userId}`], [PENALTY_POINTS]);
+        res.status(200).json({ score: Number(newScore) });
+        return;
+      }
 
       // Atomic increment: each correct answer is worth POINTS_PER_CORRECT coins
       const newScore = await kv.incrby(`score:${userId}`, POINTS_PER_CORRECT);
