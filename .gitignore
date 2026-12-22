@@ -15,3 +15,9 @@ __pycache__/
 # Claude notes — local only, never commit
 CLAUDE.md
 WORKLOG.md
+
+# Vercel project link and env files, local only
+.vercel
+.env*
+
+.env*

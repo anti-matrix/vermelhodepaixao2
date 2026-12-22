@@ -49,7 +49,145 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-wrap: wrap;
             gap: 6px;
+        }
+
+        #greeting {
+            color: #6d4c7d;
+            margin-right: 8px;
+            overflow-wrap: anywhere;
+        }
+
+        #logout {
+            background: none;
+            border: none;
+            margin-left: 8px;
+            padding: 4px;
+            font: inherit;
+            font-size: 0.85rem;
+            font-weight: normal;
+            color: #8d6e63;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        /* Without a session only the profile form shows */
+        #auth,
+        .signed-out #score,
+        .signed-out #image-wrapper,
+        .signed-out #answer-input,
+        .signed-out #hint {
+            display: none;
+        }
+
+        .signed-out #auth {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            text-align: left;
+        }
+
+        #auth [hidden] {
+            display: none;
+        }
+
+        #auth-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 6px;
+            background: #f5ecfa;
+            border-radius: 16px;
+        }
+
+        #auth-tabs button {
+            flex: 1;
+            padding: 12px 8px;
+            border: none;
+            border-radius: 12px;
+            background: none;
+            font: inherit;
+            font-weight: bold;
+            color: #6d4c7d;
+            cursor: pointer;
+        }
+
+        #auth-tabs button[aria-pressed="true"] {
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(109, 76, 125, 0.2);
+        }
+
+        .auth-field {
+            display: block;
+            font-weight: bold;
+            color: #8d6e63;
+        }
+
+        .auth-field input {
+            display: block;
+            width: 100%;
+            margin-top: 6px;
+            padding: 12px 14px;
+            font: inherit;
+            font-size: 1.1rem;
+            font-weight: normal;
+            border: 3px solid #ddd;
+            border-radius: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .auth-field input:focus {
+            border-color: #ffa726;
+        }
+
+        #import-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            background: #fff8e1;
+            border-radius: 12px;
+            color: #8d6e63;
+            cursor: pointer;
+        }
+
+        #import-row input {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+            accent-color: #f9a825;
+        }
+
+        #auth-error {
+            color: #e53935;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        #auth-error:empty {
+            display: none;
+        }
+
+        #auth-submit {
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: #7e57c2;
+            color: #fff;
+            font: inherit;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #auth-submit:hover    { background: #6d48b0; }
+        #auth-submit:disabled { opacity: 0.6; cursor: default; }
+
+        #auth button:focus-visible,
+        #logout:focus-visible {
+            outline: 3px solid #ffa726;
+            outline-offset: 2px;
         }
 
         #coin-icon {
@@ -378,7 +516,30 @@
 </head>
 <body>
     <div id="game">
+        <form id="auth">
+            <div id="auth-tabs">
+                <button type="button" id="tab-login" aria-pressed="true">Entrar</button>
+                <button type="button" id="tab-signup" aria-pressed="false">Criar perfil</button>
+            </div>
+            <label class="auth-field" id="name-row" hidden>Seu nome
+                <input type="text" name="displayName" maxlength="20" autocomplete="off">
+            </label>
+            <label class="auth-field">Usuário
+                <input type="text" name="username" required maxlength="15" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+            </label>
+            <label class="auth-field">Senha
+                <input type="password" name="password" required maxlength="200" autocomplete="current-password">
+            </label>
+            <label id="import-row" hidden>
+                <input type="checkbox" name="importCoins" checked>
+                <span>Trazer minhas <strong id="import-coins">0</strong> moedas para o perfil</span>
+            </label>
+            <div id="auth-error" role="alert"></div>
+            <button type="submit" id="auth-submit">Entrar</button>
+        </form>
+
         <div id="score">
+            <span id="greeting"></span>
             Pontos:
             <svg id="coin-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <circle cx="12" cy="12" r="10" fill="#ffd54f" stroke="#f9a825" stroke-width="2"/>
@@ -386,6 +547,7 @@
                 <text x="12" y="16" text-anchor="middle" font-size="10" font-weight="bold" fill="#f9a825" font-family="Arial, sans-serif">$</text>
             </svg>
             <span id="score-value">0</span>
+            <button type="button" id="logout">Sair</button>
         </div>
 
         <div id="image-wrapper">

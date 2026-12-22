@@ -655,34 +655,17 @@ function resetPosts() {
 
 // ==================== ARTICLE IMAGE GENERATION ====================
 
-// Derive a concise image prompt from a generated article (title first, then content).
-function deriveImagePrompt(article) {
-    const titulo = (article._titulo || '').replace(/["']/g, '').trim();
-    const conteudo = (article._conteudo || '').trim();
-
-    let prompt = titulo;
-    if (!prompt && conteudo) prompt = conteudo.replace(/\s+/g, ' ').slice(0, 120);
-
-    if (!prompt) return null;
-    if (prompt.length > 200) prompt = prompt.slice(0, 200);
-    return prompt;
-}
-
-// News/sports articles use the photorealistic style from See & Type's style map.
-function deriveImageStyle(article) {
-    return 'realista';
-}
-
-// Fetch a generated article image through the same /api/generate-image proxy
-// used by See & Type, with the same bounded 502 retry strategy (5 attempts, 0.5s backoff).
-async function fetchArticleImage(prompt, style, context) {
+// Fetch an article image from /api/generate-image. `signed` is the { prompt, exp, sig }
+// that /api/generate-text returned: the endpoint refuses any other prompt.
+// Retries on 502 (5 attempts, 0.5s backoff).
+async function fetchArticleImage(signed) {
     const MAX_RETRIES = 5;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         const res = await fetch("/api/generate-image", {
             method : "POST",
             headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ prompt, style, context }),
+            body   : JSON.stringify(signed),
         });
 
         if (res.ok) return res.json();
@@ -769,8 +752,8 @@ async function generateArticles(query) {
             let displayedCount = 0;
 
             // Display each article one at a time. Images are generated through
-            // the same /api/generate-image proxy used by See & Type (Cloudflare
-            // Workers AI / Flux), with the same bounded 502 retry strategy.
+            // /api/generate-image (Cloudflare Workers AI / Flux), using the prompt
+            // that the server built and signed for each article.
             for (let index = 0; index < data.articles.length; index++) {
                 const article = data.articles[index];
 
@@ -783,30 +766,18 @@ async function generateArticles(query) {
                 console.log(`   _imghgt: ${article._imghgt}`);
                 console.log(`   Is base64: ${article._imgsrc?.startsWith('data:image/') || false}`);
 
-                // Generate an image for articles that arrived without one,
-                // reusing the exact request/response contract of See & Type.
-                if (!article._imgsrc || article._imgsrc === 'None') {
-                    // Use the LLM-generated image prompt if available, otherwise fall back to deriveImagePrompt
-                    let prompt = article._imagePrompt || deriveImagePrompt(article);
-                    const style = 'realista'; // always realista for articles
-
-                    // Always ensure football context
-                    if (prompt && !prompt.toLowerCase().includes('football') && !prompt.toLowerCase().includes('soccer') && !prompt.toLowerCase().includes('futebol')) {
-                      prompt = 'football soccer ' + prompt;
-                    }
-
-                    if (prompt) {
-                        try {
-                            const img = await fetchArticleImage(prompt, style, 'article');
-                            if (img && img.base64) {
-                                article._imgsrc = `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}`;
-                                article._imgwth = article._imgwth || '780';
-                                article._imghgt = article._imghgt || '720';
-                                console.log(`   Imagem gerada via /api/generate-image (${style})`);
-                            }
-                        } catch (e) {
-                            console.warn(`   Falha ao gerar imagem do artigo:`, e);
+                // Generate an image for articles that arrived without one.
+                if ((!article._imgsrc || article._imgsrc === 'None') && article._signedImage) {
+                    try {
+                        const img = await fetchArticleImage(article._signedImage);
+                        if (img && img.base64) {
+                            article._imgsrc = `data:${img.mimeType || 'image/jpeg'};base64,${img.base64}`;
+                            article._imgwth = article._imgwth || '780';
+                            article._imghgt = article._imghgt || '720';
+                            console.log(`   Imagem gerada via /api/generate-image`);
                         }
+                    } catch (e) {
+                        console.warn(`   Falha ao gerar imagem do artigo:`, e);
                     }
                 }
 

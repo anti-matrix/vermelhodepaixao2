@@ -1,17 +1,17 @@
+// The server (api/game.js) picks the words, checks the answers and keeps the coins.
+// This file only shows them.
+
 // ── Configuration ──────────────────────────────────────────────
-const STYLES = ["realista", "desenho", "animacao"];
 const CORRECT_SOUND_PATH = "sounds/correct.mp3";
 const WRONG_SOUND_PATH   = "sounds/wrong.mp3";
+const RETRY_DELAYS_MS    = [4000, 8000, 15000]; // the last one repeats
 
 // ── State ──────────────────────────────────────────────────────
-let words = [];
-let currentWord = null;
-let userId = null;
-let attempts = 0;
-const MAX_ATTEMPTS = 5;
-let streakCategory = null;
-let streakCount = 0;
-const MAX_CONSECUTIVE_CATEGORY = 3;
+let currentRoundId = null;
+let upcoming = null;     // the next round, requested while the current one is played
+let checking = false;    // an answer is on its way to the server
+let playId = 0;          // changes on login/logout, so older timers and requests are ignored
+let signupMode = false;
 
 // ── DOM elements ───────────────────────────────────────────────
 const imageWrapper = document.getElementById("image-wrapper");
@@ -22,6 +22,14 @@ const coinIcon     = document.getElementById("coin-icon");
 const hint         = document.getElementById("hint");
 const bubble       = document.getElementById("bubble");
 const girl         = document.querySelector("#girl-row svg.girl");
+const greeting     = document.getElementById("greeting");
+const logoutButton = document.getElementById("logout");
+const authForm     = document.getElementById("auth");
+const authError    = document.getElementById("auth-error");
+const authSubmit   = document.getElementById("auth-submit");
+const tabLogin     = document.getElementById("tab-login");
+const tabSignup    = document.getElementById("tab-signup");
+const importRow    = document.getElementById("import-row");
 
 const LOADING_HTML =
     '<div id="loading"><div class="loading-dots"><span></span><span></span><span></span></div>Carregando imagem...</div>';
@@ -42,78 +50,23 @@ function playSound(audio) {
 
 // ── Helpers ────────────────────────────────────────────────────
 
-function normalize(str) {
-    return str
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/-/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-}
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** True if the answer matches pt or any alt, allowing a simple singular/plural "s" difference. */
-function isCorrectAnswer(answer, word) {
-    const a = normalize(answer);
-    if (!a) return false;
-    return [word.pt, ...(word.alt || [])].some(target => {
-        const t = normalize(target);
-        return a === t || a === t + "s" || t === a + "s";
-    });
-}
-
-function randomItem(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-}
-
-/** Pick a word, never showing more than MAX_CONSECUTIVE_CATEGORY of the same category in a row. */
-function pickWord() {
-    let pool = words;
-    if (streakCount >= MAX_CONSECUTIVE_CATEGORY) {
-        const other = words.filter(w => w.category !== streakCategory);
-        if (other.length > 0) pool = other;
-    }
-
-    const word = randomItem(pool);
-
-    if (word.category === streakCategory) {
-        streakCount++;
-    } else {
-        streakCategory = word.category;
-        streakCount = 1;
-    }
-    return word;
-}
-
-/** Fetch a generated image, retrying on 502 after a 0.5s delay. */
-async function fetchImage(prompt, style) {
-    const MAX_RETRIES = 5;
-
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-        const started = performance.now();
-        console.info(`[seeandtype] POST /api/generate-image (try ${attempt}/${MAX_RETRIES})`, { prompt, style });
-
-        const res = await fetch("/api/generate-image", {
+/** POST to the game server. Throws an Error with .code; code "offline" means no usable reply. */
+async function api(action, data) {
+    let res, body;
+    try {
+        res = await fetch("/api/game", {
             method : "POST",
             headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ prompt, style }),
+            body   : JSON.stringify({ ...data, action }),
         });
-        const ms = Math.round(performance.now() - started);
-
-        if (res.ok) {
-            console.info(`[seeandtype] image OK in ${ms} ms`);
-            return res.json();
-        }
-
-        const errBody = await res.text().catch(() => "");
-        console.warn(`[seeandtype] image FAILED: HTTP ${res.status} in ${ms} ms`, { prompt, style, response: errBody });
-
-        if (res.status === 502 && attempt < MAX_RETRIES) {
-            await new Promise(r => setTimeout(r, 500));
-            continue;
-        }
-        throw new Error("Falha ao gerar imagem");
+        body = await res.json();
+    } catch {
+        throw Object.assign(new Error("Ops, a internet falhou. Tente de novo!"), { code: "offline" });
     }
+    if (!res.ok) throw Object.assign(new Error(body.error), { code: body.code });
+    return body;
 }
 
 /** Remove a class, force a reflow, and add it back so its CSS animation replays. */
@@ -233,134 +186,197 @@ function fadeOutImage() {
     });
 }
 
-/** Read the user ID cookie. */
-function getUserCookie() {
-    const match = document.cookie.match(/(?:^|; )userId=([^;]+)/);
-    return match ? match[1] : null;
+// ── Profile ────────────────────────────────────────────────────
+
+function showAuth(oldCoins = 0) {
+    playId++;
+    upcoming = null;
+    currentRoundId = null;
+    document.body.classList.add("signed-out");
+    greeting.textContent = "";
+    imageWrapper.innerHTML = "";
+    input.value = "";
+    input.disabled = true;
+    setGirlPose("idle");
+    setFeedback("Oi! Quem vai jogar?", "");
+
+    authForm.reset();
+    importRow.dataset.coins = oldCoins;
+    document.getElementById("import-coins").textContent = oldCoins;
+    setAuthMode(false);
 }
 
-/** Resolve a userId to tie scores to. **/
-async function resolveUserId() {
-    const immediate = getUserCookie();
-    if (immediate) return immediate;
-
-    const maxAttempts = 8;      // ~2.4s total
-    const delayMs     = 300;
-
-    for (let i = 0; i < maxAttempts; i++) {
-        await new Promise(r => setTimeout(r, delayMs));
-        const cookie = getUserCookie();
-        if (cookie) return cookie;
-    }
-
-    // Fallback: session-only id (not synced across devices/tabs, but game still works)
-    let fallback = sessionStorage.getItem("aprender_fallback_id");
-    if (!fallback) {
-        fallback = "local-" + Math.random().toString(36).slice(2, 10);
-        sessionStorage.setItem("aprender_fallback_id", fallback);
-    }
-    console.warn("[aprender] User cookie not found — using local fallback ID:", fallback);
-    return fallback;
+function setAuthMode(signup) {
+    signupMode = signup;
+    authError.textContent = "";
+    authSubmit.textContent = signup ? "Criar perfil" : "Entrar";
+    tabLogin.setAttribute("aria-pressed", String(!signup));
+    tabSignup.setAttribute("aria-pressed", String(signup));
+    document.getElementById("name-row").hidden = !signup;
+    importRow.hidden = !signup || !(Number(importRow.dataset.coins) > 0);
+    authForm.elements.password.autocomplete = signup ? "new-password" : "current-password";
 }
 
-// ── Score persistence ──────────────────────────────────────────
+function startGame(player) {
+    playId++;
+    upcoming = null;
+    document.body.classList.remove("signed-out");
+    greeting.textContent = `Oi, ${player.name}!`;
+    scoreValue.textContent = player.coins;
+    imageWrapper.innerHTML = LOADING_HTML;
+    nextRound();
+}
 
-async function fetchScore() {
+async function submitAuth(e) {
+    e.preventDefault();
+    const { displayName, username, password, importCoins } = authForm.elements;
+    authError.textContent = "";
+    authSubmit.disabled = true;
     try {
-        const res = await fetch(`/api/score?userId=${encodeURIComponent(userId)}`);
-        const data = await res.json();
-        scoreValue.textContent = data.score || 0;
+        const credentials = { username: username.value, password: password.value };
+        const { player } = signupMode
+            ? await api("signup", {
+                ...credentials,
+                displayName: displayName.value,
+                importCoins: !importRow.hidden && importCoins.checked,
+            })
+            : await api("login", credentials);
+        authForm.reset();
+        startGame(player);
     } catch (err) {
-        console.error("[aprender] Erro ao buscar pontuação:", err);
-        scoreValue.textContent = "0";
+        authError.textContent = err.message;
+    } finally {
+        authSubmit.disabled = false;
     }
 }
 
-async function incrementScore() {
+/** Show the login screen, offering the old game's coins if this browser has any. */
+async function openAuth() {
+    const { oldCoins } = await api("me").catch(() => ({}));
+    showAuth(oldCoins);
+}
+
+async function logout() {
+    logoutButton.disabled = true;
     try {
-        const res = await fetch("/api/score", {
-            method : "POST",
-            headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ userId }),
-        });
-        const data = await res.json();
-        scoreValue.textContent = data.score;
-        // The coin pop now plays when the flying coin lands (see flyCoin).
-
+        await api("logout");
+        await openAuth();
     } catch (err) {
-        console.error("[aprender] Erro ao salvar pontuação:", err);
+        setFeedback(err.message, "wrong");
+    } finally {
+        logoutButton.disabled = false;
     }
-}
-
-/** Word missed after all attempts: the server deducts PENALTY_POINTS (never below 0). */
-async function deductScore() {
-    try {
-        const res = await fetch("/api/score", {
-            method : "POST",
-            headers: { "Content-Type": "application/json" },
-            body   : JSON.stringify({ userId, action: "penalty" }),
-        });
-        const data = await res.json();
-        scoreValue.textContent = data.score;
-        replayClass(scoreValue, "penalty");
-
-    } catch (err) {
-        console.error("[aprender] Erro ao descontar pontuação:", err);
-    }
-}
-
-// ── Load word bank ─────────────────────────────────────────────
-
-async function loadWords() {
-    const res = await fetch("data/words.json");
-    const json = await res.json();
-    words = json.words;
 }
 
 // ── Round flow ─────────────────────────────────────────────────
 
+/** Ask the server for a round until one arrives. Only a missing session or the daily limit stop it. */
+function requestRound() {
+    const id = playId;
+    const request = { ready: false, waiting: false, failed: false };
+
+    request.showFailure = () => setFeedback("Ops! O desenho não ficou pronto. Vou tentar de novo...", "");
+
+    request.promise = (async () => {
+        for (let attempt = 0; id === playId; attempt++) {
+            try {
+                const { roundId, image } = await api("round");
+                const img = document.createElement("img");
+                img.src = `data:${image.mimeType};base64,${image.base64}`;
+                img.alt = "Imagem para adivinhar";
+                img.className = "reveal";
+                await img.decode().catch(() => {}); // ready to paint at once
+                request.ready = true;
+                return { roundId, img };
+            } catch (err) {
+                if (err.code === "no_session" || err.code === "daily_limit") throw err;
+                console.warn("[seeandtype] round failed:", err.code);
+                request.failed = true;
+                if (request.waiting && id === playId) request.showFailure();
+                await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+            }
+        }
+        return null; // logged out meanwhile
+    })();
+    request.promise.catch(() => {}); // handled by nextRound, when the round is needed
+    return request;
+}
+
 async function nextRound() {
+    const id = playId;
+    const request = upcoming || requestRound();
+    upcoming = null;
+    currentRoundId = null;
+
     setGirlPose("idle");
-    attempts = 0;
     input.value = "";
     input.className = "";
     input.disabled = true;
-    setFeedback("Hmm, deixa eu pensar...", "");
+    if (!request.ready) setFeedback("Hmm, deixa eu pensar...", "");
 
     await fadeOutImage();
-    imageWrapper.innerHTML = LOADING_HTML;
+    if (id !== playId) return;
 
-    currentWord = pickWord();
-    const style = randomItem(currentWord.styles || STYLES);
-    console.info(
-        `[seeandtype] new round: "${currentWord.pt}" (id ${currentWord.id}, ${currentWord.category}, style ${style})`,
-        { word: currentWord, style }
-    );
-
-    try {
-        const data = await fetchImage(currentWord.prompt, style);
-
-        const img = document.createElement("img");
-        img.src = `data:${data.mimeType || "image/png"};base64,${data.base64}`;
-        img.alt = "Imagem para adivinhar";
-        img.className = "reveal";
-
-        imageWrapper.innerHTML = "";
-        imageWrapper.appendChild(img);
-        setFeedback("Que palavra é essa?", "");
-
-    } catch (err) {
-        console.error("[aprender] Erro ao carregar imagem:", err);
-        location.reload();
+    if (!request.ready) {
+        imageWrapper.innerHTML = LOADING_HTML;
+        request.waiting = true;
+        if (request.failed) request.showFailure();
     }
 
+    let round;
+    try {
+        round = await request.promise;
+    } catch (err) {
+        if (id !== playId) return;
+        if (err.code === "no_session") { openAuth(); return; }
+        imageWrapper.innerHTML = "";
+        setFeedback(err.message, ""); // daily limit
+        return;
+    }
+    if (!round || id !== playId) return;
+
+    currentRoundId = round.roundId;
+    imageWrapper.innerHTML = "";
+    imageWrapper.appendChild(round.img);
+    setFeedback("Que palavra é essa?", "");
     input.disabled = false;
+
+    upcoming = requestRound();
 }
 
-function checkAnswer() {
-    if (!normalize(input.value)) return;
+/** Run nextRound after a delay, unless the player logged out meanwhile. */
+function scheduleNextRound(ms) {
+    const id = playId;
+    setTimeout(() => { if (id === playId) nextRound(); }, ms);
+}
 
-    if (isCorrectAnswer(input.value, currentWord)) {
+async function checkAnswer() {
+    if (checking || !currentRoundId || !input.value.trim()) return;
+
+    const id = playId;
+    checking = true;
+    input.readOnly = true; // not disabled: that would take the focus away after a wrong answer
+    try {
+        const reply = await api("answer", { roundId: currentRoundId, answer: input.value });
+        if (id === playId) showResult(reply);
+    } catch (err) {
+        if (id !== playId) return;
+        if (err.code === "no_session") { openAuth(); return; }
+        if (err.code === "round_expired" || err.code === "no_round") {
+            input.disabled = true;
+            setFeedback("Essa imagem já passou. Vamos para outra!", "");
+            scheduleNextRound(1800);
+            return;
+        }
+        setFeedback(err.message, ""); // her text stays there: Enter tries again
+    } finally {
+        checking = false;
+        input.readOnly = false;
+    }
+}
+
+function showResult({ result, attemptsLeft, coins, word }) {
+    if (result === "correct") {
         // ── Correct! ──
         input.className = "correct glow";
         setFeedback("Muito bem! 🎉", "correct");
@@ -368,26 +384,25 @@ function checkAnswer() {
         input.disabled = true;
         playSound(correctSound);
         burstConfetti();
-        flyCoin();
-        incrementScore();
+        flyCoin(); // the coin pop plays when it lands
+        scoreValue.textContent = coins;
 
-        setTimeout(nextRound, 1800);
+        scheduleNextRound(1800);
 
     } else {
         // ── Wrong ──
-        attempts++;
         input.className = "wrong";
         playSound(wrongSound);
 
-        if (attempts >= MAX_ATTEMPTS) {
-            showAnswerReveal(currentWord.pt);
+        if (result === "lost") {
+            showAnswerReveal(word);
             setGirlPose("sad");
             input.disabled = true;
-            deductScore();
-            setTimeout(nextRound, 2500);
+            scoreValue.textContent = coins;
+            replayClass(scoreValue, "penalty");
+            scheduleNextRound(2500);
         } else {
-            const left = MAX_ATTEMPTS - attempts;
-            setFeedback(left === 1 ? "Tente de novo! Última chance!" : `Tente de novo! Restam ${left} chances`, "wrong");
+            setFeedback(attemptsLeft === 1 ? "Tente de novo! Última chance!" : `Tente de novo! Restam ${attemptsLeft} chances`, "wrong");
             setGirlPose("sad");
             girlTimer = setTimeout(() => setGirlPose("idle"), 1200);
             input.value = "";
@@ -403,11 +418,23 @@ input.addEventListener("keydown", (e) => {
         checkAnswer();
     }
 });
+authForm.addEventListener("submit", submitAuth);
+tabLogin.addEventListener("click", () => setAuthMode(false));
+tabSignup.addEventListener("click", () => setAuthMode(true));
+logoutButton.addEventListener("click", logout);
 
 // ── Init ───────────────────────────────────────────────────────
 
 document.addEventListener("DOMContentLoaded", async () => {
-    userId = await resolveUserId();
-    await Promise.all([loadWords(), fetchScore()]);
-    await nextRound();
+    input.disabled = true;
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const { player, oldCoins } = await api("me");
+            if (player) startGame(player); else showAuth(oldCoins);
+            return;
+        } catch {
+            setFeedback("Ops! A internet falhou. Vou tentar de novo...", "");
+            await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+        }
+    }
 });

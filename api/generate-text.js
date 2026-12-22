@@ -15,6 +15,7 @@
  */
 
 import { query, end } from "../lib/db.js";
+import { buildArticlePrompt, signPrompt } from "../lib/image.js";
 import {
   discoverColumns,
   sampleCorpus,
@@ -337,6 +338,17 @@ function pad(n) {
   return String(n).padStart(2, "0");
 }
 
+/** Signed prompt that lets the browser request this article's image; null means no image. */
+function signedArticleImage(article) {
+  try {
+    const prompt = buildArticlePrompt(article);
+    return prompt && signPrompt(prompt);
+  } catch (err) {
+    console.error("[api/generate-text] image prompt not signed:", err.message);
+    return null;
+  }
+}
+
 function buildArticle(title, content, imagePrompt, responseTime, model) {
   const now = new Date();
   return {
@@ -344,6 +356,7 @@ function buildArticle(title, content, imagePrompt, responseTime, model) {
     _titulo: title,
     _conteudo: content,
     _imagePrompt: imagePrompt,
+    _signedImage: signedArticleImage({ title, content, imagePrompt }),
     _data: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`,
     _hora: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
     _autor: DEFAULT_AUTHOR,
