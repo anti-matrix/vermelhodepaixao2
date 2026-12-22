@@ -207,13 +207,17 @@
             100% { transform: scale(1)   rotate(0deg);   }
         }
 
+        /* The square shrinks with the window height so the page never needs to scroll.
+           --around: everything else in the column (score, input, hint, paddings, girl). */
         #image-wrapper {
-            width: 100%;
+            --around: 484px;
+            width: min(100%, max(120px, 100vh - var(--around)));
+            width: min(100%, max(120px, 100dvh - var(--around)));
             aspect-ratio: 1 / 1;
             background: #f5f5f5;
             border-radius: 16px;
             overflow: hidden;
-            margin-bottom: 20px;
+            margin: 0 auto 20px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -470,6 +474,7 @@
         @media (max-width: 479px) {
             body  { padding: 12px; }
             #game { padding: 20px 16px; }
+            #image-wrapper { --around: 410px; }
         }
 
         @media (min-width: 480px) {
@@ -488,11 +493,38 @@
             }
             #girl-row svg.girl { width: 140px; }
             #bubble { margin-bottom: 74px; }
+            #image-wrapper { --around: 266px; } /* the girl is beside the card */
         }
 
         @media (min-width: 1440px) {
             #girl-row svg.girl { width: 170px; }
             #bubble { margin-bottom: 90px; }
+        }
+
+        /* Short windows with the girl under the card: tighter spacing, smaller girl */
+        @media (max-width: 1199px) and (max-height: 740px) {
+            body { padding: 8px 12px; gap: 8px; }
+            #game { padding: 14px 16px; }
+            #score { margin-bottom: 10px; }
+            #image-wrapper { --around: 332px; margin-bottom: 12px; }
+            #answer-input { padding: 12px; }
+            #girl-row svg.girl { width: 72px; }
+            #bubble { margin-bottom: 20px; }
+            .signed-out #auth { gap: 10px; }
+            .auth-field input { margin-top: 4px; padding: 8px 12px; }
+        }
+
+        /* Very short windows: the profile form puts each label beside its field */
+        @media (max-height: 580px) {
+            .signed-out { padding: 8px 12px; gap: 8px; }
+            .signed-out #game { padding: 12px 16px; }
+            .signed-out #auth { gap: 8px; }
+            .auth-field { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+            .auth-field input { flex: 1; min-width: 0; margin-top: 0; padding: 6px 12px; }
+            #auth-tabs { padding: 4px; }
+            #auth-tabs button { padding: 7px 8px; }
+            #import-row { padding: 6px 12px; font-size: 0.9rem; }
+            #auth-submit { padding: 8px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
