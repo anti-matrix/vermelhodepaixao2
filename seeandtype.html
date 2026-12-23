@@ -209,11 +209,13 @@
         }
 
         /* The square shrinks with the window height so the page never needs to scroll.
-           --around: everything else in the column (score, input, hint, paddings, girl). */
+           --around: everything else in the column (score, input, hint, paddings, girl).
+           --extra: a parent's score row can take one more line. */
         #image-wrapper {
             --around: 494px;
-            width: min(100%, max(120px, 100vh - var(--around)));
-            width: min(100%, max(120px, 100dvh - var(--around)));
+            --extra: 0px;
+            width: min(100%, max(120px - var(--extra), 100vh - var(--around) - var(--extra)));
+            width: min(100%, max(120px - var(--extra), 100dvh - var(--around) - var(--extra)));
             aspect-ratio: 1 / 1;
             background: #f5f5f5;
             border-radius: 16px;
@@ -472,7 +474,8 @@
         }
 
         /* ── Lojinha ── The same #shop sits in the panel (wide windows) or in the dialog. */
-        #open-shop {
+        #open-shop,
+        #open-orders {
             padding: 4px 12px;
             border: 2px solid #d9c3ea;
             border-radius: 999px;
@@ -483,6 +486,17 @@
             font-weight: bold;
             cursor: pointer;
         }
+
+        /* Parents only */
+        #open-orders {
+            background: #7e57c2;
+            border-color: #7e57c2;
+            color: #fff;
+            text-decoration: none;
+        }
+
+        body:not(.is-parent) #open-orders { display: none; }
+        .is-parent #image-wrapper { --extra: 28px; }
 
         #shop-panel,
         #shop-dialog {
@@ -658,6 +672,7 @@
         .treat-status.delivered { background: #dcf1dd; color: #256029; }
 
         #open-shop:focus-visible,
+        #open-orders:focus-visible,
         #shop button:focus-visible {
             outline: 3px solid #ffa726;
             outline-offset: 2px;
@@ -668,6 +683,7 @@
             body  { padding: 12px; }
             #game { padding: 20px 16px; }
             #image-wrapper { --around: 420px; }
+            .is-parent #image-wrapper { --extra: 44px; }
         }
 
         @media (min-width: 480px) {
@@ -772,6 +788,7 @@
                 <text x="12" y="16" text-anchor="middle" font-size="10" font-weight="bold" fill="#f9a825" font-family="Arial, sans-serif">$</text>
             </svg>
             <span id="score-value">0</span>
+            <a id="open-orders" href="seeandtype-pais.html">Pedidos</a>
             <button type="button" id="open-shop">Lojinha</button>
             <button type="button" id="logout">Sair</button>
         </div>

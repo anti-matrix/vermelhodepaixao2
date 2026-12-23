@@ -71,13 +71,42 @@ const STATEMENTS = [
   `ALTER TABLE coin_ledger ADD COLUMN IF NOT EXISTS order_id BIGINT REFERENCES orders(id)`,
   // One purchase and at most one refund per order
   `CREATE UNIQUE INDEX IF NOT EXISTS coin_ledger_order_reason ON coin_ledger (order_id, reason)`,
+
+  // When the player saw that the order was delivered or cancelled. Orders resolved before this
+  // column existed count as seen; that must happen only once, or a rerun would hide new messages.
+  `DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                     WHERE table_schema = current_schema() AND table_name = 'orders' AND column_name = 'seen_at') THEN
+       ALTER TABLE orders ADD COLUMN seen_at TIMESTAMPTZ;
+       UPDATE orders SET seen_at = now() WHERE status <> 'pending';
+     END IF;
+   END $$`,
+
+  // The catalog, edited on seeandtype-pais.html. Treats are hidden (active = false), never deleted.
+  `CREATE TABLE IF NOT EXISTS shop_items (
+     id       TEXT PRIMARY KEY,
+     name     TEXT NOT NULL,
+     price    INTEGER NOT NULL CHECK (price BETWEEN 10 AND 10000),
+     icon     TEXT NOT NULL,
+     active   BOOLEAN NOT NULL DEFAULT true,
+     position INTEGER NOT NULL
+   )`,
+  `INSERT INTO shop_items (id, name, price, icon, position) VALUES
+     ('pirulito', 'Pirulito',        50,  'pirulito', 1),
+     ('chiclete', 'Chiclete',        50,  'chiclete', 2),
+     ('mentos',   'Mentos',          150, 'mentos',   3),
+     ('pipoca',   'Pipoca',          150, 'pipoca',   4),
+     ('fini',     'Fini pequena',    200, 'fini',     5),
+     ('treloso',  'Bolinho Treloso', 250, 'treloso',  6),
+     ('kitkat',   'Kit Kat',         400, 'kitkat',   7)
+   ON CONFLICT (id) DO NOTHING`,
 ];
 
 try {
   await withTransaction(async (db) => {
     for (const sql of STATEMENTS) await db.query(sql);
     const { rows } = await db.query(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY 1"
     );
     console.log("Game database ready. Tables:", rows.map((r) => r.table_name).join(", "));
   });

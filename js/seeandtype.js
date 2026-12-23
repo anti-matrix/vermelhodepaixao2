@@ -9,6 +9,8 @@ const SHOP_MIN_HEIGHT    = 240;                  // px; with less room the panel
 const SHOP_MARGIN        = 32;                   // px; same as #shop-panel left/top and #girl-row bottom
 const SHOP_GAP           = 16;                   // px between the panel and the girl
 const BOUGHT_MESSAGE_MS  = 2500;
+const ORDER_MESSAGE_MS   = 3500;                 // "Seu Kit Kat chegou!", between rounds
+const SHOP_WAIT_MS       = 1500;                 // longest wait for the orders before a round
 
 // ── State ──────────────────────────────────────────────────────
 let currentRoundId = null;
@@ -48,6 +50,7 @@ const shopError    = document.getElementById("shop-error");
 const shopYes      = document.getElementById("shop-yes");
 const shopNo       = document.getElementById("shop-no");
 const myTreats     = document.getElementById("my-treats");
+const openOrders   = document.getElementById("open-orders");
 
 const LOADING_HTML =
     '<div id="loading"><div class="loading-dots"><span></span><span></span><span></span></div>Carregando imagem...</div>';
@@ -252,7 +255,10 @@ function startGame(player) {
     document.body.classList.remove("signed-out");
     greeting.textContent = `Oi, ${player.name}!`;
     setCoins(player);
+    document.body.classList.toggle("is-parent", player.isParent); // shows Pedidos; the server checks every parent action anyway
+    openOrders.textContent = "Pedidos";
     placeShop();
+    loadShop();
     imageWrapper.innerHTML = LOADING_HTML;
     nextRound();
 }
@@ -347,7 +353,6 @@ async function nextRound() {
     const request = upcoming || requestRound();
     upcoming = null;
     currentRoundId = null;
-    loadShop(); // treats may have been delivered or cancelled meanwhile
 
     setGirlPose("idle");
     input.value = "";
@@ -358,8 +363,12 @@ async function nextRound() {
     await fadeOutImage();
     if (id !== playId) return;
 
+    if (!request.ready) imageWrapper.innerHTML = LOADING_HTML;
+    const toldNews = await showOrderNews();
+    if (id !== playId) return;
+
     if (!request.ready) {
-        imageWrapper.innerHTML = LOADING_HTML;
+        if (toldNews) setFeedback("Hmm, deixa eu pensar...", "");
         request.waiting = true;
         if (request.failed) request.showFailure();
     }
@@ -390,6 +399,7 @@ async function nextRound() {
 /** Run nextRound after a delay, unless the player logged out meanwhile. */
 function scheduleNextRound(ms) {
     const id = playId;
+    loadShop(); // treats may have been delivered or cancelled: nextRound tells her
     setTimeout(() => { if (id === playId) nextRound(); }, ms);
 }
 
@@ -459,17 +469,21 @@ let shopItems = [];
 let coinsPerReal = 100;
 let orders = [];
 let ordersVersion = -1; // coinsVersion of the reply the orders came from
+let shopRequests = 0;   // loadShop calls so far, and the newest one whose orders were used
+let ordersRequest = 0;
+let shopLoading = Promise.resolve();
+const toldOrders = new Set(); // messages already shown here, in case saving that failed
 let asking = null;      // { item, requestId } while the question is open
 let buying = false;
 let bought = null;      // the "Oba!" message on the bubble, and what it replaced
 
-function iconSvg(itemId) {
+function iconSvg(icon) {
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "shop-icon");
     svg.setAttribute("aria-hidden", "true");
     const use = document.createElementNS(NS, "use");
-    use.setAttribute("href", `imgs/shop-icons.svg#${itemId}`);
+    use.setAttribute("href", `imgs/shop-icons.svg#${icon || "presente"}`);
     svg.append(use);
     return svg;
 }
@@ -508,8 +522,13 @@ function resetShop() {
     shopStatus.hidden = false;
 }
 
-async function loadShop() {
+function loadShop() {
+    return shopLoading = fetchShop();
+}
+
+async function fetchShop() {
     const id = playId;
+    const request = ++shopRequests;
     let reply;
     try {
         reply = await api("shop");
@@ -523,14 +542,48 @@ async function loadShop() {
         shopItems = reply.items;
         coinsPerReal = reply.coinsPerReal;
         renderCards();
+        placeShop(); // longer names need a taller bubble
     }
     shopStatus.hidden = true;
     setCoins(reply);
-    if (reply.coinsVersion >= ordersVersion) {
+    // Delivering doesn't change the coins, so replies with the same version are told apart by request
+    if (reply.coinsVersion > ordersVersion || (reply.coinsVersion === ordersVersion && request > ordersRequest)) {
         ordersVersion = reply.coinsVersion;
+        ordersRequest = request;
         orders = reply.orders;
         renderOrders();
+        if (reply.pendingOrders !== undefined) openOrders.textContent = `Pedidos (${reply.pendingOrders})`;
     }
+}
+
+/**
+ * Between rounds: tell her about each order delivered or cancelled since the last time.
+ * Resolves to true if it said anything. What she couldn't see now waits for the next round.
+ */
+async function showOrderNews() {
+    const id = playId;
+    let told = false;
+    await Promise.race([shopLoading, sleep(SHOP_WAIT_MS)]);
+
+    const key = (o) => `${o.id} ${o.resolvedAt}`;
+    while (id === playId && !shopDialog.open && !document.hidden) {
+        const order = orders.findLast((o) => o.unseen && !toldOrders.has(key(o))); // oldest first
+        if (!order) break;
+        toldOrders.add(key(order));
+        told = true;
+        if (order.status === "delivered") {
+            setFeedback(`Seu ${order.name} chegou! 🎉`, "correct");
+            setGirlPose("happy");
+        } else {
+            setFeedback(`O pedido de ${order.name} foi cancelado. Suas ${order.price} moedas voltaram!`, "");
+            setGirlPose("idle");
+        }
+        api("orders_seen", { orders: [{ id: order.id, status: order.status }] })
+            .catch((err) => console.warn("[seeandtype] message not marked as seen:", err.code));
+        await sleep(ORDER_MESSAGE_MS);
+    }
+    if (told && id === playId) setGirlPose("idle");
+    return told;
 }
 
 function renderCards() {
@@ -542,7 +595,7 @@ function renderCards() {
 
         const missing = make("div", "shop-missing", make("div", "shop-bar", make("span", "")), make("span", "shop-missing-text"));
         const card = make("li", "shop-card",
-            iconSvg(item.id),
+            iconSvg(item.icon),
             make("div", "shop-name", item.name),
             make("div", "shop-price", coinSvg(), String(item.price)),
             make("div", "shop-reais", formatReais(item.price)),
@@ -571,14 +624,14 @@ function renderOrders() {
     const visible = orders.filter((o) => o.status !== "cancelled");
     myTreats.hidden = !visible.length;
     myTreats.querySelector("ul").replaceChildren(...visible.map((o) => make("li", "",
-        iconSvg(o.itemId),
+        iconSvg(o.icon),
         make("span", "", o.name),
         make("span", `treat-status ${o.status}`, o.status === "delivered" ? "Entregue" : "Esperando"))));
 }
 
 function openQuestion(item) {
     asking = { item, requestId: crypto.randomUUID(), failed: false }; // retries reuse the same id
-    shopAsk.querySelector("use").setAttribute("href", `imgs/shop-icons.svg#${item.id}`);
+    shopAsk.querySelector("use").setAttribute("href", `imgs/shop-icons.svg#${item.icon}`);
     document.getElementById("shop-question").textContent = `Trocar ${item.price} moedas por ${item.name}?`;
     shopError.textContent = "";
     shopAsk.hidden = false;
@@ -609,7 +662,7 @@ async function confirmBuy() {
     shopYes.disabled = shopNo.disabled = true;
     shopError.textContent = "";
     try {
-        const reply = await api("buy", { itemId: item.id, requestId });
+        const reply = await api("buy", { itemId: item.id, price: item.price, requestId });
         if (id !== playId) return;
         setCoins(reply);
         if (reply.coinsVersion >= ordersVersion) {
@@ -623,6 +676,15 @@ async function confirmBuy() {
     } catch (err) {
         if (id !== playId) return;
         if (err.code === "no_session") { openAuth(); return; }
+        if (err.code === "price_changed" || err.code === "no_item") {
+            closeQuestion();
+            await loadShop();
+            if (id !== playId) return;
+            shopStatus.textContent = err.message; // above the updated cards, until the next refresh
+            shopStatus.hidden = false;
+            shop.parentElement.scrollTop = 0;
+            return;
+        }
         asking.failed = true;
         shopError.textContent = err.message;
         shopYes.disabled = shopNo.disabled = false;
@@ -673,7 +735,11 @@ function tallestGirlRow() {
     document.body.append(probe);
     const text = probe.querySelector("#feedback");
     let tallest = girlRow.offsetHeight;
-    for (const message of ["Ops! O desenho não ficou pronto. Vou tentar de novo...", "Oba! Bolinho Treloso guardado para você!"]) {
+    const longest = [...shopItems, ...orders].reduce((a, { name }) => (name.length > a.length ? name : a), "Bolinho Treloso");
+    for (const message of [
+        "Ops! O desenho não ficou pronto. Vou tentar de novo...",
+        `O pedido de ${longest} foi cancelado. Suas 1000 moedas voltaram!`,
+    ]) {
         text.textContent = message;
         tallest = Math.max(tallest, probe.offsetHeight, box.offsetHeight);
     }

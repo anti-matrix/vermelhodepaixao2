@@ -7,13 +7,19 @@
  *   POST { action: "me" }                        -> { player | null, oldCoins }
  *   POST { action: "round" }                     -> { roundId, image }
  *   POST { action: "answer", roundId, answer }   -> { result, attemptsLeft, coins, coinsVersion, word? }
- *   POST { action: "shop" }                      -> { items, coinsPerReal, coins, coinsVersion, orders }
- *   POST { action: "buy", itemId, requestId }    -> { order, coins, coinsVersion }
+ *   POST { action: "shop" }                      -> { items, coinsPerReal, coins, coinsVersion, orders, pendingOrders? }
+ *   POST { action: "buy", itemId, price, requestId } -> { order, coins, coinsVersion }
+ *   POST { action: "orders_seen", orders: [{ id, status }] } -> { ok }
  *
  * Only for players with is_parent (403 for anyone else):
- *   POST { action: "parent_orders" }             -> { coinsPerReal, orders, players }
+ *   POST { action: "parent_orders" }             -> { coinsPerReal, orders, players, items, icons }
  *   POST { action: "parent_deliver", orderId }   -> { ok }
  *   POST { action: "parent_cancel", orderId }    -> { ok }   (returns the coins)
+ *   POST { action: "parent_undo", orderId }      -> { ok }   (a delivered order is pending again)
+ *   POST { action: "parent_statement", playerId } -> { movements }
+ *   POST { action: "parent_item_add", requestId, name, price, icon } -> { ok }
+ *   POST { action: "parent_item_edit", itemId, name?, price?, active? } -> { ok }
+ *   POST { action: "parent_items_order", itemIds } -> { ok }
  *
  * The player always comes from the session cookie, never from the request body.
  * Every transaction that touches rounds, orders or coins locks the player row first.
@@ -26,7 +32,8 @@ import { hashPassword, verifyPassword } from "../lib/password.js";
 import { redis, hit, clientIp } from "../lib/ratelimit.js";
 import { buildPrompt, generateImage, ImageError } from "../lib/image.js";
 import { getWord, isCorrectAnswer, normalize, pickWord, REPEAT_GAP } from "../lib/words.js";
-import { COINS_PER_REAL, getItem, ITEMS } from "../lib/shop.js";
+import { COINS_PER_REAL, ICONS, MAX_NAME_LENGTH, MAX_PRICE, MIN_PRICE } from "../lib/shop.js";
+import { notifyNewOrder } from "../lib/notify.js";
 
 const POINTS_PER_CORRECT = 10;
 const PENALTY_POINTS     = 5;
@@ -47,7 +54,10 @@ const SIGNUPS_PER_IP        = 5;
 
 const USERNAME_RE = /^\S{3,15}$/u;
 const UUID_RE     = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const ORDER_ID_RE = /^\d{1,18}$/;
+const ORDER_ID_RE = /^\d{1,18}$/; // also player ids
+
+const UNDO_HOURS      = 24;
+const STATEMENT_LINES = 50;
 
 /** An expected failure: its message (in Portuguese) is shown to the player. */
 class GameError extends Error {
@@ -116,11 +126,13 @@ async function requirePlayer(req) {
 
 async function requireParent(req) {
   const player = await requirePlayer(req);
-  if (!player.is_parent) throw new GameError(403, "not_parent", "Esta página é só para os pais.");
+  if (!player.is_parent) throw new GameError(403, "not_parent", "Este perfil não é de pai ou mãe.");
   return player;
 }
 
-const publicPlayer = (p) => ({ name: p.display_name, coins: p.coins, coinsVersion: p.version ?? 0 });
+const publicPlayer = (p) => ({
+  name: p.display_name, coins: p.coins, coinsVersion: p.version ?? 0, isParent: p.is_parent,
+});
 
 // ── Coins from the old game (Redis score:<userId>) ─────────────
 
@@ -176,7 +188,7 @@ async function signup(req, res, body) {
     const passHash = await hashPassword(password);
     const { player, token } = await withTransaction(async (db) => {
       const inserted = await db.query(
-        "INSERT INTO players (username, pass_hash, display_name) VALUES ($1, $2, $3) RETURNING id, display_name, coins",
+        "INSERT INTO players (username, pass_hash, display_name) VALUES ($1, $2, $3) RETURNING id, display_name, coins, is_parent",
         [username, passHash, displayName]
       );
       const player = inserted.rows[0];
@@ -223,7 +235,7 @@ async function login(req, res, body) {
   }
 
   const { rows } = await query(
-    `SELECT p.id, p.pass_hash, p.display_name, p.coins, ${COINS_VERSION} FROM players p
+    `SELECT p.id, p.pass_hash, p.display_name, p.coins, p.is_parent, ${COINS_VERSION} FROM players p
       WHERE lower(p.username) = lower($1)`,
     [username]
   );
@@ -375,22 +387,31 @@ async function answer(req, res, body) {
 // ── Shop (Lojinha) ─────────────────────────────────────────────
 
 const publicOrder = (o) => ({
-  id: o.id, itemId: o.item_id, name: o.item_name, price: o.price,
+  id: String(o.id), name: o.item_name, price: o.price, icon: o.icon,
   status: o.status, createdAt: o.created_at, resolvedAt: o.resolved_at,
 });
+
+// Orders keep their own name and price; only the icon comes from the catalog
+const ORDER_WITH_ICON = "SELECT o.*, i.icon FROM orders o LEFT JOIN shop_items i ON i.id = o.item_id";
 
 async function shop(req) {
   const player = await requirePlayer(req);
   // One statement = one snapshot: the coins and the orders always belong together
-  const { rows: [{ coins, version, orders }] } = await query(
+  const { rows: [{ coins, version, orders, items, pending }] } = await query(
     `SELECT p.coins, ${COINS_VERSION},
-            COALESCE((SELECT json_agg(o ORDER BY o.id DESC) FROM orders o WHERE o.player_id = p.id), '[]') AS orders
+            COALESCE((SELECT json_agg(x ORDER BY x.id DESC) FROM (${ORDER_WITH_ICON} WHERE o.player_id = p.id) x), '[]') AS orders,
+            COALESCE((SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'price', i.price, 'icon', i.icon)
+                                      ORDER BY i.position, i.id)
+                        FROM shop_items i WHERE i.active), '[]') AS items,
+            CASE WHEN p.is_parent THEN (SELECT count(*)::int FROM orders WHERE status = 'pending') END AS pending
        FROM players p WHERE p.id = $1`,
     [player.id]
   );
   return {
-    items: ITEMS, coinsPerReal: COINS_PER_REAL, coins, coinsVersion: version,
-    orders: orders.map((o) => publicOrder({ ...o, id: String(o.id) })),
+    items, coinsPerReal: COINS_PER_REAL, coins, coinsVersion: version,
+    // unseen: delivered or cancelled, and the player hasn't been told yet
+    orders: orders.map((o) => ({ ...publicOrder(o), unseen: o.status !== "pending" && !o.seen_at })),
+    ...(player.is_parent && { pendingOrders: pending }),
   };
 }
 
@@ -399,17 +420,27 @@ async function buy(req, res, body) {
   const requestId = String(body.requestId ?? "");
   if (!UUID_RE.test(requestId)) throw new GameError(400, "bad_request_id", "Algo deu errado. Tente de novo.");
 
+  let isNew = false;
+  let reply;
   try {
-    return await withTransaction(async (db) => {
+    reply = await withTransaction(async (db) => {
       const { rows: [{ coins }] } = await db.query("SELECT coins FROM players WHERE id = $1 FOR UPDATE", [player.id]);
 
       // A retry of a purchase that already happened: report it again, change nothing.
       const { rows: [existing] } = await db.query(
-        "SELECT * FROM orders WHERE request_id = $1 AND player_id = $2", [requestId, player.id]);
+        `${ORDER_WITH_ICON} WHERE o.request_id = $1 AND o.player_id = $2`, [requestId, player.id]);
       if (existing) return { order: publicOrder(existing), ...(await readCoins(db, player.id)) };
 
-      const item = getItem(body.itemId); // the price comes from here, never from the request
-      if (!item) throw new GameError(404, "no_item", "Esse mimo não existe na Lojinha.");
+      // The price comes from here. FOR SHARE: it can't change until this purchase is saved.
+      const { rows: [item] } = await db.query(
+        "SELECT id, name, price, icon FROM shop_items WHERE id = $1 AND active FOR SHARE", [String(body.itemId ?? "")]);
+      if (!item) throw new GameError(404, "no_item", "Esse mimo não está mais na Lojinha.");
+
+      // The price on the player's screen is only compared, never charged
+      if (body.price === undefined) throw new GameError(409, "old_page", "A Lojinha mudou. Atualize a página para trocar.");
+      if (body.price !== item.price) {
+        throw new GameError(409, "price_changed", `O preço mudou: ${item.name} agora custa ${item.price} moedas.`);
+      }
       if (coins < item.price) {
         throw new GameError(409, "not_enough_coins", `Ainda faltam ${item.price - coins} moedas para esse mimo.`);
       }
@@ -423,36 +454,70 @@ async function buy(req, res, body) {
         [player.id, -item.price, order.id]
       );
       await db.query("UPDATE players SET coins = coins - $2 WHERE id = $1", [player.id, item.price]);
-      return { order: publicOrder(order), ...(await readCoins(db, player.id)) };
+      isNew = true;
+      return { order: publicOrder({ ...order, icon: item.icon }), ...(await readCoins(db, player.id)) };
     });
   } catch (err) {
     // The requestId belongs to another player's order
     if (err.code === "23505") throw new GameError(409, "bad_request_id", "Algo deu errado. Tente de novo.");
     throw err;
   }
+
+  if (isNew) await notifyNewOrder(reply.order.name); // after the commit, at most 3 s
+  return reply;
 }
 
-// ── Parent page ────────────────────────────────────────────────
+/** The page showed these messages. status must still match, in case the order changed meanwhile. */
+async function ordersSeen(req, res, body) {
+  const player = await requirePlayer(req);
+  const seen = (Array.isArray(body.orders) ? body.orders : [])
+    .slice(0, 100).filter((o) => ORDER_ID_RE.test(String(o?.id)) && typeof o.status === "string");
+  if (seen.length) {
+    await withTransaction(async (db) => {
+      await db.query("SELECT 1 FROM players WHERE id = $1 FOR UPDATE", [player.id]);
+      await db.query(
+        `UPDATE orders o SET seen_at = now() FROM unnest($2::bigint[], $3::text[]) AS s(id, status)
+          WHERE o.id = s.id AND o.status = s.status AND o.player_id = $1 AND o.status <> 'pending' AND o.seen_at IS NULL`,
+        [player.id, seen.map((o) => String(o.id)), seen.map((o) => o.status)]
+      );
+    });
+  }
+  return { ok: true };
+}
+
+// ── Parent page: orders ────────────────────────────────────────
 
 async function parentOrders(req) {
   await requireParent(req);
-  const [orders, players] = await Promise.all([
-    query(`SELECT o.*, p.display_name FROM orders o JOIN players p ON p.id = o.player_id
-            ORDER BY COALESCE(o.resolved_at, o.created_at) DESC, o.id DESC`),
-    query(`SELECT p.display_name AS name, p.username, p.coins,
-                  COALESCE((SELECT sum(o.price) FROM orders o
-                             WHERE o.player_id = p.id AND o.status = 'delivered'), 0)::int AS delivered
-             FROM players p ORDER BY p.id`),
+  const [orders, players, items] = await Promise.all([
+    query(
+      `SELECT o.*, i.icon, p.display_name,
+              o.status = 'delivered' AND o.resolved_at > now() - make_interval(hours => $1) AS can_undo
+         FROM orders o JOIN players p ON p.id = o.player_id LEFT JOIN shop_items i ON i.id = o.item_id
+        ORDER BY COALESCE(o.resolved_at, o.created_at) DESC, o.id DESC`,
+      [UNDO_HOURS]
+    ),
+    query(
+      `SELECT p.id, p.display_name AS name, p.coins, COALESCE(d.total, 0)::int AS delivered, COALESCE(d.month, 0)::int AS "deliveredMonth"
+         FROM players p
+         LEFT JOIN (SELECT player_id, sum(price) AS total,
+                           sum(price) FILTER (WHERE resolved_at >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo') AS month
+                      FROM orders WHERE status = 'delivered' GROUP BY player_id) d ON d.player_id = p.id
+        ORDER BY p.id`
+    ),
+    query("SELECT id, name, price, icon, active FROM shop_items ORDER BY position, id"),
   ]);
   return {
     coinsPerReal: COINS_PER_REAL,
-    orders: orders.rows.map((o) => ({ ...publicOrder(o), player: o.display_name })),
+    orders: orders.rows.map((o) => ({ ...publicOrder(o), player: o.display_name, canUndo: o.can_undo })),
     players: players.rows,
+    items: items.rows,
+    icons: ICONS,
   };
 }
 
-/** Deliver or cancel a pending order. Lock order: the player row, then the order. */
-async function resolveOrder(req, body, status) {
+/** Deliver, cancel or undo. Lock order: the player row, then the order. */
+async function changeOrder(req, body, action) {
   await requireParent(req);
   const orderId = String(body.orderId ?? "");
   const notFound = () => new GameError(404, "no_order", "Esse pedido não existe.");
@@ -463,14 +528,29 @@ async function resolveOrder(req, body, status) {
     const { rows: [owner] } = await db.query("SELECT player_id FROM orders WHERE id = $1", [orderId]);
     if (!owner) throw notFound();
     await db.query("SELECT 1 FROM players WHERE id = $1 FOR UPDATE", [owner.player_id]);
-    const { rows: [order] } = await db.query("SELECT price, status FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
-    if (order.status !== "pending") {
-      throw new GameError(409, "already_resolved",
-        order.status === "delivered" ? "Esse mimo já foi entregue." : "Esse pedido já foi cancelado.");
+    const { rows: [order] } = await db.query(
+      "SELECT price, status, resolved_at > now() - make_interval(hours => $2) AS recent FROM orders WHERE id = $1 FOR UPDATE",
+      [orderId, UNDO_HOURS]
+    );
+
+    if (order.status !== (action === "undo" ? "delivered" : "pending")) {
+      throw new GameError(409, "already_changed", {
+        pending  : "Esse pedido já está esperando.",
+        delivered: "Esse mimo já foi entregue.",
+        cancelled: "Esse pedido já foi cancelado.",
+      }[order.status]);
     }
 
-    await db.query("UPDATE orders SET status = $2, resolved_at = now() WHERE id = $1", [orderId, status]);
-    if (status === "cancelled") {
+    if (action === "undo") {
+      if (!order.recent) throw new GameError(409, "too_late", "Só dá para desfazer nas primeiras 24 horas.");
+      // seen_at too: the next delivery gets its own message
+      await db.query("UPDATE orders SET status = 'pending', resolved_at = NULL, seen_at = NULL WHERE id = $1", [orderId]);
+      return { ok: true };
+    }
+
+    await db.query("UPDATE orders SET status = $2, resolved_at = now() WHERE id = $1",
+      [orderId, action === "deliver" ? "delivered" : "cancelled"]);
+    if (action === "cancel") {
       await db.query(
         "INSERT INTO coin_ledger (player_id, delta, reason, order_id) VALUES ($1, $2, 'refund', $3)",
         [owner.player_id, order.price, orderId]
@@ -481,13 +561,97 @@ async function resolveOrder(req, body, status) {
   });
 }
 
+async function parentStatement(req, res, body) {
+  await requireParent(req);
+  const playerId = String(body.playerId ?? "");
+  if (!ORDER_ID_RE.test(playerId)) throw new GameError(404, "no_player", "Esse perfil não existe.");
+  const { rows } = await query(
+    `SELECT l.reason, l.delta, l.created_at AS at, o.item_name AS item
+       FROM coin_ledger l LEFT JOIN orders o ON o.id = l.order_id
+      WHERE l.player_id = $1 ORDER BY l.id DESC LIMIT $2`,
+    [playerId, STATEMENT_LINES]
+  );
+  return { movements: rows };
+}
+
+// ── Parent page: catalog ───────────────────────────────────────
+
+function checkName(value) {
+  const name = String(value ?? "").normalize("NFC").replace(/[\p{C}\s]+/gu, " ").trim();
+  if (!name || name.length > MAX_NAME_LENGTH) {
+    throw new GameError(400, "bad_name", `O nome precisa ter de 1 a ${MAX_NAME_LENGTH} letras.`);
+  }
+  return name;
+}
+
+function checkPrice(value) {
+  if (!Number.isInteger(value) || value < MIN_PRICE || value > MAX_PRICE) {
+    throw new GameError(400, "bad_price", `O preço precisa ser um número inteiro de ${MIN_PRICE} a ${MAX_PRICE}.`);
+  }
+  return value;
+}
+
+async function parentItemAdd(req, res, body) {
+  await requireParent(req);
+  const requestId = String(body.requestId ?? "").toLowerCase();
+  if (!UUID_RE.test(requestId)) throw new GameError(400, "bad_request_id", "Algo deu errado. Tente de novo.");
+  if (!ICONS.includes(body.icon)) throw new GameError(400, "bad_icon", "Escolha um desenho.");
+  // A retry has the same id, so it adds nothing
+  await query(
+    `INSERT INTO shop_items (id, name, price, icon, position)
+     SELECT $1, $2, $3, $4, COALESCE(max(position), 0) + 1 FROM shop_items
+     ON CONFLICT (id) DO NOTHING`,
+    [`item-${requestId}`, checkName(body.name), checkPrice(body.price), body.icon]
+  );
+  return { ok: true };
+}
+
+/** Changes only the fields that were sent. */
+async function parentItemEdit(req, res, body) {
+  await requireParent(req);
+  const name = body.name === undefined ? null : checkName(body.name);
+  const price = body.price === undefined ? null : checkPrice(body.price);
+  const active = typeof body.active === "boolean" ? body.active : null;
+  const { rowCount } = await query(
+    `UPDATE shop_items SET name = COALESCE($2, name), price = COALESCE($3, price), active = COALESCE($4, active)
+      WHERE id = $1`,
+    [String(body.itemId ?? ""), name, price, active]
+  );
+  if (!rowCount) throw new GameError(404, "no_item", "Esse mimo não existe.");
+  return { ok: true };
+}
+
+/** itemIds: every treat, hidden ones too, in the new order. */
+async function parentItemsOrder(req, res, body) {
+  await requireParent(req);
+  const ids = Array.isArray(body.itemIds) ? body.itemIds.map(String) : [];
+  return withTransaction(async (db) => {
+    const { rows } = await db.query("SELECT id FROM shop_items ORDER BY id FOR UPDATE");
+    if (new Set(ids).size !== ids.length || ids.length !== rows.length || !rows.every((r) => ids.includes(r.id))) {
+      throw new GameError(409, "list_changed", "A lista de mimos mudou. Tente de novo.");
+    }
+    await db.query(
+      `UPDATE shop_items i SET position = s.position
+         FROM unnest($1::text[]) WITH ORDINALITY AS s(id, position) WHERE i.id = s.id`,
+      [ids]
+    );
+    return { ok: true };
+  });
+}
+
 // ── Handler ────────────────────────────────────────────────────
 
 const ACTIONS = {
   me, signup, login, logout, round, answer, shop, buy,
-  parent_orders : parentOrders,
-  parent_deliver: (req, res, body) => resolveOrder(req, body, "delivered"),
-  parent_cancel : (req, res, body) => resolveOrder(req, body, "cancelled"),
+  orders_seen       : ordersSeen,
+  parent_orders     : parentOrders,
+  parent_deliver    : (req, res, body) => changeOrder(req, body, "deliver"),
+  parent_cancel     : (req, res, body) => changeOrder(req, body, "cancel"),
+  parent_undo       : (req, res, body) => changeOrder(req, body, "undo"),
+  parent_statement  : parentStatement,
+  parent_item_add   : parentItemAdd,
+  parent_item_edit  : parentItemEdit,
+  parent_items_order: parentItemsOrder,
 };
 
 export default async function handler(req, res) {
