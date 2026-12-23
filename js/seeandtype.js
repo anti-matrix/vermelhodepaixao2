@@ -1,10 +1,14 @@
-// The server (api/game.js) picks the words, checks the answers and keeps the coins.
+// The server (api/game.js) picks the words, checks the answers, keeps the coins and runs the shop.
 // This file only shows them.
 
 // ── Configuration ──────────────────────────────────────────────
 const CORRECT_SOUND_PATH = "sounds/correct.mp3";
 const WRONG_SOUND_PATH   = "sounds/wrong.mp3";
 const RETRY_DELAYS_MS    = [4000, 8000, 15000]; // the last one repeats
+const SHOP_MIN_HEIGHT    = 240;                  // px; with less room the panel becomes a button
+const SHOP_MARGIN        = 32;                   // px; same as #shop-panel left/top and #girl-row bottom
+const SHOP_GAP           = 16;                   // px between the panel and the girl
+const BOUGHT_MESSAGE_MS  = 2500;
 
 // ── State ──────────────────────────────────────────────────────
 let currentRoundId = null;
@@ -12,6 +16,9 @@ let upcoming = null;     // the next round, requested while the current one is p
 let checking = false;    // an answer is on its way to the server
 let playId = 0;          // changes on login/logout, so older timers and requests are ignored
 let signupMode = false;
+let coins = 0;
+let coinsVersion = -1;   // grows with every coin change on the server; older replies are ignored
+let wantInputFocus = false; // the shop closed while the input was disabled
 
 // ── DOM elements ───────────────────────────────────────────────
 const imageWrapper = document.getElementById("image-wrapper");
@@ -30,6 +37,17 @@ const authSubmit   = document.getElementById("auth-submit");
 const tabLogin     = document.getElementById("tab-login");
 const tabSignup    = document.getElementById("tab-signup");
 const importRow    = document.getElementById("import-row");
+const girlRow      = document.getElementById("girl-row");
+const shop         = document.getElementById("shop");
+const shopPanel    = document.getElementById("shop-panel");
+const shopDialog   = document.getElementById("shop-dialog");
+const shopStatus   = document.getElementById("shop-status");
+const shopCards    = document.getElementById("shop-cards");
+const shopAsk      = document.getElementById("shop-ask");
+const shopError    = document.getElementById("shop-error");
+const shopYes      = document.getElementById("shop-yes");
+const shopNo       = document.getElementById("shop-no");
+const myTreats     = document.getElementById("my-treats");
 
 const LOADING_HTML =
     '<div id="loading"><div class="loading-dots"><span></span><span></span><span></span></div>Carregando imagem...</div>';
@@ -97,6 +115,15 @@ function showAnswerReveal(word) {
         wordEl.appendChild(span);
     });
     replayClass(bubble, "pop");
+}
+
+/** Show the coins of a server reply, unless a newer reply is already on the screen. */
+function setCoins(reply) {
+    if (reply.coinsVersion < coinsVersion) return;
+    coins = reply.coins;
+    coinsVersion = reply.coinsVersion;
+    scoreValue.textContent = coins;
+    updateCards();
 }
 
 // ── Girl character ─────────────────────────────────────────────
@@ -192,6 +219,7 @@ function showAuth(oldCoins = 0) {
     playId++;
     upcoming = null;
     currentRoundId = null;
+    resetShop();
     document.body.classList.add("signed-out");
     greeting.textContent = "";
     imageWrapper.innerHTML = "";
@@ -220,9 +248,11 @@ function setAuthMode(signup) {
 function startGame(player) {
     playId++;
     upcoming = null;
+    resetShop();
     document.body.classList.remove("signed-out");
     greeting.textContent = `Oi, ${player.name}!`;
-    scoreValue.textContent = player.coins;
+    setCoins(player);
+    placeShop();
     imageWrapper.innerHTML = LOADING_HTML;
     nextRound();
 }
@@ -307,6 +337,7 @@ async function nextRound() {
     const request = upcoming || requestRound();
     upcoming = null;
     currentRoundId = null;
+    loadShop(); // treats may have been delivered or cancelled meanwhile
 
     setGirlPose("idle");
     input.value = "";
@@ -340,6 +371,7 @@ async function nextRound() {
     imageWrapper.appendChild(round.img);
     setFeedback("Que palavra é essa?", "");
     input.disabled = false;
+    if (wantInputFocus) focusInput();
 
     upcoming = requestRound();
 }
@@ -375,7 +407,8 @@ async function checkAnswer() {
     }
 }
 
-function showResult({ result, attemptsLeft, coins, word }) {
+function showResult({ result, attemptsLeft, word, ...wallet }) {
+    setCoins(wallet);
     if (result === "correct") {
         // ── Correct! ──
         input.className = "correct glow";
@@ -385,7 +418,6 @@ function showResult({ result, attemptsLeft, coins, word }) {
         playSound(correctSound);
         burstConfetti();
         flyCoin(); // the coin pop plays when it lands
-        scoreValue.textContent = coins;
 
         scheduleNextRound(1800);
 
@@ -398,7 +430,6 @@ function showResult({ result, attemptsLeft, coins, word }) {
             showAnswerReveal(word);
             setGirlPose("sad");
             input.disabled = true;
-            scoreValue.textContent = coins;
             replayClass(scoreValue, "penalty");
             scheduleNextRound(2500);
         } else {
@@ -410,6 +441,268 @@ function showResult({ result, attemptsLeft, coins, word }) {
         }
     }
 }
+
+// ── Lojinha ────────────────────────────────────────────────────
+
+let shopItems = [];
+let coinsPerReal = 100;
+let orders = [];
+let ordersVersion = -1; // coinsVersion of the reply the orders came from
+let asking = null;      // { item, requestId } while the question is open
+let buying = false;
+let bought = null;      // the "Oba!" message on the bubble, and what it replaced
+
+function iconSvg(itemId) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "shop-icon");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(NS, "use");
+    use.setAttribute("href", `imgs/shop-icons.svg#${itemId}`);
+    svg.append(use);
+    return svg;
+}
+
+function coinSvg() {
+    const svg = coinIcon.cloneNode(true);
+    svg.removeAttribute("id");
+    svg.setAttribute("class", "coin");
+    svg.setAttribute("aria-hidden", "true");
+    return svg;
+}
+
+function make(tag, className, ...children) {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.append(...children);
+    return el;
+}
+
+const formatReais = (n) => (n / coinsPerReal).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function resetShop() {
+    if (shopDialog.open) shopDialog.close();
+    coins = 0;
+    coinsVersion = -1;
+    ordersVersion = -1;
+    orders = [];
+    shopItems = [];
+    bought = null;
+    buying = false;
+    wantInputFocus = false;
+    shopCards.replaceChildren();
+    closeQuestion();
+    renderOrders();
+    shopStatus.textContent = "Abrindo a Lojinha...";
+    shopStatus.hidden = false;
+}
+
+async function loadShop() {
+    const id = playId;
+    let reply;
+    try {
+        reply = await api("shop");
+    } catch (err) {
+        if (id === playId && !shopItems.length) shopStatus.textContent = err.message; // tried again next round
+        return;
+    }
+    if (id !== playId) return;
+
+    if (JSON.stringify(reply.items) !== JSON.stringify(shopItems)) {
+        shopItems = reply.items;
+        coinsPerReal = reply.coinsPerReal;
+        renderCards();
+    }
+    shopStatus.hidden = true;
+    setCoins(reply);
+    if (reply.coinsVersion >= ordersVersion) {
+        ordersVersion = reply.coinsVersion;
+        orders = reply.orders;
+        renderOrders();
+    }
+}
+
+function renderCards() {
+    shopCards.replaceChildren(...shopItems.map((item) => {
+        const button = make("button", "shop-button", "Trocar");
+        button.type = "button";
+        button.setAttribute("aria-label", `Trocar por ${item.name}`);
+        button.addEventListener("click", () => openQuestion(item));
+
+        const missing = make("div", "shop-missing", make("div", "shop-bar", make("span", "")), make("span", "shop-missing-text"));
+        const card = make("li", "shop-card",
+            iconSvg(item.id),
+            make("div", "shop-name", item.name),
+            make("div", "shop-price", coinSvg(), String(item.price)),
+            make("div", "shop-reais", formatReais(item.price)),
+            button,
+            missing);
+        card.dataset.price = item.price;
+        return card;
+    }));
+    updateCards();
+}
+
+/** Coins changed: each card shows its button or how much is missing. */
+function updateCards() {
+    document.getElementById("shop-coins").replaceChildren(coinSvg(), String(coins));
+    for (const card of shopCards.children) {
+        const price = Number(card.dataset.price);
+        const enough = coins >= price;
+        card.querySelector(".shop-button").hidden = !enough;
+        card.querySelector(".shop-missing").hidden = enough;
+        card.querySelector(".shop-bar span").style.width = `${Math.min(100, coins / price * 100)}%`;
+        card.querySelector(".shop-missing-text").textContent = `Faltam ${price - coins}`;
+    }
+}
+
+function renderOrders() {
+    const visible = orders.filter((o) => o.status !== "cancelled");
+    myTreats.hidden = !visible.length;
+    myTreats.querySelector("ul").replaceChildren(...visible.map((o) => make("li", "",
+        iconSvg(o.itemId),
+        make("span", "", o.name),
+        make("span", `treat-status ${o.status}`, o.status === "delivered" ? "Entregue" : "Esperando"))));
+}
+
+function openQuestion(item) {
+    asking = { item, requestId: crypto.randomUUID(), failed: false }; // retries reuse the same id
+    shopAsk.querySelector("use").setAttribute("href", `imgs/shop-icons.svg#${item.id}`);
+    document.getElementById("shop-question").textContent = `Trocar ${item.price} moedas por ${item.name}?`;
+    shopError.textContent = "";
+    shopAsk.hidden = false;
+    shopCards.hidden = true;
+    shop.parentElement.scrollTop = 0;
+    shopYes.focus();
+}
+
+function closeQuestion() {
+    asking = null;
+    shopYes.disabled = shopNo.disabled = false;
+    shopAsk.hidden = true;
+    shopCards.hidden = false;
+}
+
+function refuseQuestion() {
+    const { item, failed } = asking;
+    closeQuestion();
+    if (failed) loadShop(); // the reply was lost, so the purchase may have happened
+    shopCards.children[shopItems.indexOf(item)]?.querySelector(".shop-button").focus();
+}
+
+async function confirmBuy() {
+    if (buying || !asking) return;
+    const id = playId;
+    const { item, requestId } = asking;
+    buying = true;
+    shopYes.disabled = shopNo.disabled = true;
+    shopError.textContent = "";
+    try {
+        const reply = await api("buy", { itemId: item.id, requestId });
+        if (id !== playId) return;
+        setCoins(reply);
+        if (reply.coinsVersion >= ordersVersion) {
+            ordersVersion = reply.coinsVersion;
+            orders = [reply.order, ...orders.filter((o) => o.id !== reply.order.id)];
+            renderOrders();
+        }
+        closeQuestion();
+        if (shopDialog.open) shopDialog.close(); else focusInput(); // closing also focuses the input
+        celebratePurchase(reply.order.name);
+    } catch (err) {
+        if (id !== playId) return;
+        if (err.code === "no_session") { openAuth(); return; }
+        asking.failed = true;
+        shopError.textContent = err.message;
+        shopYes.disabled = shopNo.disabled = false;
+        if (err.code === "not_enough_coins") loadShop();
+    } finally {
+        if (id === playId) buying = false;
+    }
+}
+
+/** Happy girl and "Oba!" for a moment; then the bubble gets its text back, unless the round changed it. */
+function celebratePurchase(name) {
+    const stillShowing = bought && feedback.firstChild === bought.node;
+    const before = stillShowing ? bought.before : { nodes: [...feedback.childNodes], type: feedback.className };
+    clearTimeout(bought?.timer);
+
+    setFeedback(`Oba! ${name} guardado para você!`, "correct");
+    setGirlPose("happy");
+    girlTimer = setTimeout(() => setGirlPose("idle"), BOUGHT_MESSAGE_MS); // any other pose cancels it
+    burstConfetti();
+    replayClass(scoreValue, "bump");
+
+    const mine = { node: feedback.firstChild, before };
+    mine.timer = setTimeout(() => {
+        if (feedback.firstChild === mine.node) {
+            feedback.replaceChildren(...before.nodes);
+            feedback.className = before.type;
+        }
+        if (bought === mine) bought = null;
+    }, BOUGHT_MESSAGE_MS);
+    bought = mine;
+}
+
+/** Focus the answer input now, or as soon as the next image enables it. */
+function focusInput() {
+    wantInputFocus = input.disabled;
+    if (!input.disabled && !shopDialog.open) input.focus();
+}
+
+/** Height of the girl's row with the longest text its bubble can show. */
+function tallestGirlRow() {
+    const probe = girlRow.cloneNode(true);
+    probe.removeAttribute("id");
+    probe.style.cssText =
+        `position: fixed; left: 0; top: 0; visibility: hidden; animation: none; display: flex; align-items: flex-end; gap: 10px; width: ${girlRow.offsetWidth}px`;
+    // The styles that matter hang on ids, so copy the computed ones
+    const [svg, box] = [probe.querySelector("svg"), probe.querySelector("#bubble")];
+    svg.style.cssText = `width: ${getComputedStyle(girl).width}; height: auto; flex-shrink: 0`;
+    document.body.append(probe);
+    const text = probe.querySelector("#feedback");
+    let tallest = girlRow.offsetHeight;
+    for (const message of ["Ops! O desenho não ficou pronto. Vou tentar de novo...", "Oba! Bolinho Treloso guardado para você!"]) {
+        text.textContent = message;
+        tallest = Math.max(tallest, probe.offsetHeight, box.offsetHeight);
+    }
+    probe.remove();
+    return tallest;
+}
+
+/** Put the shop in the panel if there is room above the girl; otherwise in the dialog. */
+function placeShop() {
+    if (document.body.classList.contains("signed-out")) return;
+    const room = wideWindow.matches ? window.innerHeight - tallestGirlRow() - 2 * SHOP_MARGIN - SHOP_GAP : 0;
+    const inPanel = room >= SHOP_MIN_HEIGHT;
+    if (inPanel && shopDialog.open) shopDialog.close();
+
+    const place = inPanel ? shopPanel : shopDialog;
+    if (shop.parentElement !== place) place.append(shop);
+    shopPanel.hidden = !inPanel;
+    shopPanel.style.maxHeight = `${room}px`;
+    document.body.classList.toggle("shop-in-panel", inPanel);
+}
+
+const wideWindow = window.matchMedia("(min-width: 1200px)");
+window.addEventListener("resize", placeShop);
+new ResizeObserver(placeShop).observe(girlRow);
+
+document.getElementById("open-shop").addEventListener("click", () => {
+    shopDialog.showModal();
+    loadShop();
+});
+document.getElementById("close-shop").addEventListener("click", () => shopDialog.close());
+shopDialog.addEventListener("click", (e) => { if (e.target === shopDialog) shopDialog.close(); }); // the backdrop
+shopDialog.addEventListener("close", () => {
+    if (asking && !buying) closeQuestion();
+    if (!document.body.classList.contains("signed-out")) focusInput();
+});
+shopYes.addEventListener("click", confirmBuy);
+shopNo.addEventListener("click", refuseQuestion);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !document.body.classList.contains("signed-out")) loadShop();
+});
 
 // ── Event listeners ────────────────────────────────────────────
 

@@ -190,7 +190,8 @@
             outline-offset: 2px;
         }
 
-        #coin-icon {
+        #coin-icon,
+        .coin {
             width: 20px;
             height: 20px;
             flex-shrink: 0;
@@ -210,7 +211,7 @@
         /* The square shrinks with the window height so the page never needs to scroll.
            --around: everything else in the column (score, input, hint, paddings, girl). */
         #image-wrapper {
-            --around: 484px;
+            --around: 494px;
             width: min(100%, max(120px, 100vh - var(--around)));
             width: min(100%, max(120px, 100dvh - var(--around)));
             aspect-ratio: 1 / 1;
@@ -470,11 +471,203 @@
             z-index: 1001;
         }
 
+        /* ── Lojinha ── The same #shop sits in the panel (wide windows) or in the dialog. */
+        #open-shop {
+            padding: 4px 12px;
+            border: 2px solid #d9c3ea;
+            border-radius: 999px;
+            background: #f5ecfa;
+            color: #6d4c7d;
+            font: inherit;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #shop-panel,
+        #shop-dialog {
+            background: #f5ecfa;
+            border: 2px solid #d9c3ea;
+            border-radius: 16px;
+            color: #6d4c7d;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: #d9c3ea transparent;
+        }
+
+        /* Above the girl, same column. js/seeandtype.js sets max-height to the space she leaves. */
+        #shop-panel {
+            position: fixed;
+            left: 32px;
+            top: 32px;
+            width: calc(50vw - 240px - 64px);
+            max-width: 440px;
+        }
+
+        #shop-dialog {
+            margin: auto;
+            width: min(440px, 100vw - 24px);
+            max-height: calc(100vh - 24px);
+            max-height: calc(100dvh - 24px);
+        }
+
+        #shop-dialog::backdrop { background: rgba(90, 61, 43, 0.45); }
+
+        #shop-panel[hidden],
+        .signed-out #shop-panel,
+        .shop-in-panel #open-shop,
+        #shop-panel #close-shop,
+        #shop [hidden] {
+            display: none;
+        }
+
+        #shop { padding: 0 14px 14px; }
+
+        /* Stays visible while the cards scroll */
+        #shop-head {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 12px 0 10px;
+            background: #f5ecfa;
+            font-weight: bold;
+        }
+
+        #shop-head h2 { font-size: 1.2rem; margin-right: auto; }
+
+        #shop-coins { display: flex; align-items: center; gap: 4px; }
+
+        #close-shop {
+            width: 36px;
+            height: 36px;
+            margin-left: 8px;
+            border: none;
+            border-radius: 50%;
+            background: #fff;
+            color: #6d4c7d;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        #shop-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            list-style: none;
+        }
+
+        .shop-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 10px 8px;
+            background: #fff;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .shop-icon { width: 56px; height: 56px; }
+        .shop-name { font-weight: bold; line-height: 1.2; }
+
+        .shop-price {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: auto;
+            font-weight: bold;
+            color: #8d6e63;
+        }
+
+        .shop-reais { font-size: 0.8rem; color: #8d6e63; }
+
+        .shop-button {
+            width: 100%;
+            min-height: 36px;
+            padding: 6px 8px;
+            border: none;
+            border-radius: 10px;
+            background: #7e57c2;
+            color: #fff;
+            font: inherit;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .shop-button:hover    { background: #6d48b0; }
+        .shop-button:disabled { opacity: 0.6; cursor: default; }
+        .shop-button.quiet    { background: #fff; color: #6d4c7d; box-shadow: inset 0 0 0 2px #d9c3ea; }
+
+        .shop-missing {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 5px;
+            width: 100%;
+            min-height: 36px;
+            font-size: 0.85rem;
+            color: #6d4c7d;
+        }
+
+        .shop-bar { height: 6px; border-radius: 3px; background: #eadff2; overflow: hidden; }
+        .shop-bar span { display: block; height: 100%; border-radius: 3px; background: #f9a825; }
+
+        #shop-ask {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 14px;
+            background: #fff;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        #shop-question { font-size: 1.1rem; font-weight: bold; }
+        #shop-answers  { display: flex; gap: 8px; width: 100%; }
+        #shop-error    { color: #c62828; font-weight: bold; }
+        #shop-error:empty { display: none; }
+
+        #my-treats { margin-top: 14px; }
+        #my-treats h3 { font-size: 1rem; margin-bottom: 6px; }
+        #my-treats ul { list-style: none; }
+
+        #my-treats li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+        }
+
+        #my-treats .shop-icon { width: 28px; height: 28px; flex-shrink: 0; }
+
+        .treat-status {
+            margin-left: auto;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #fff3cd;
+            color: #7a5200;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .treat-status.delivered { background: #dcf1dd; color: #256029; }
+
+        #open-shop:focus-visible,
+        #shop button:focus-visible {
+            outline: 3px solid #ffa726;
+            outline-offset: 2px;
+        }
+
         /* Small phones: give the content a bit more room */
         @media (max-width: 479px) {
             body  { padding: 12px; }
             #game { padding: 20px 16px; }
-            #image-wrapper { --around: 410px; }
+            #image-wrapper { --around: 420px; }
         }
 
         @media (min-width: 480px) {
@@ -493,7 +686,7 @@
             }
             #girl-row svg.girl { width: 140px; }
             #bubble { margin-bottom: 74px; }
-            #image-wrapper { --around: 266px; } /* the girl is beside the card */
+            #image-wrapper { --around: 290px; } /* the girl is beside the card */
         }
 
         @media (min-width: 1440px) {
@@ -506,7 +699,7 @@
             body { padding: 8px 12px; gap: 8px; }
             #game { padding: 14px 16px; }
             #score { margin-bottom: 10px; }
-            #image-wrapper { --around: 332px; margin-bottom: 12px; }
+            #image-wrapper { --around: 342px; margin-bottom: 12px; }
             #answer-input { padding: 12px; }
             #girl-row svg.girl { width: 72px; }
             #bubble { margin-bottom: 20px; }
@@ -579,6 +772,7 @@
                 <text x="12" y="16" text-anchor="middle" font-size="10" font-weight="bold" fill="#f9a825" font-family="Arial, sans-serif">$</text>
             </svg>
             <span id="score-value">0</span>
+            <button type="button" id="open-shop">Lojinha</button>
             <button type="button" id="logout">Sair</button>
         </div>
 
@@ -760,6 +954,33 @@
             <div id="feedback" aria-live="polite">Hmm, deixa eu pensar...</div>
         </div>
     </div>
+
+    <aside id="shop-panel" aria-label="Lojinha" hidden></aside>
+
+    <dialog id="shop-dialog" aria-label="Lojinha">
+        <div id="shop">
+            <div id="shop-head">
+                <h2>Lojinha</h2>
+                <span id="shop-coins"></span>
+                <button type="button" id="close-shop" aria-label="Fechar">✕</button>
+            </div>
+            <p id="shop-status" role="status">Abrindo a Lojinha...</p>
+            <div id="shop-ask" hidden>
+                <svg class="shop-icon" aria-hidden="true"><use/></svg>
+                <p id="shop-question"></p>
+                <p id="shop-error" role="alert"></p>
+                <div id="shop-answers">
+                    <button type="button" class="shop-button" id="shop-yes">Sim!</button>
+                    <button type="button" class="shop-button quiet" id="shop-no">Ainda não</button>
+                </div>
+            </div>
+            <ul id="shop-cards"></ul>
+            <div id="my-treats" hidden>
+                <h3>Meus mimos</h3>
+                <ul></ul>
+            </div>
+        </div>
+    </dialog>
 
     <script type="text/javascript" src="js/seeandtype.js"></script>
 </body>

@@ -1,15 +1,23 @@
 /**
- * api/game.js — See and Type: profiles, rounds and coins, all decided by the server.
+ * api/game.js — See and Type: profiles, rounds, coins and the shop, all decided by the server.
  *
  *   POST { action: "signup", username, password, displayName, importCoins }
  *   POST { action: "login", username, password }
  *   POST { action: "logout" }
  *   POST { action: "me" }                        -> { player | null, oldCoins }
  *   POST { action: "round" }                     -> { roundId, image }
- *   POST { action: "answer", roundId, answer }   -> { result, attemptsLeft, coins, word? }
+ *   POST { action: "answer", roundId, answer }   -> { result, attemptsLeft, coins, coinsVersion, word? }
+ *   POST { action: "shop" }                      -> { items, coinsPerReal, coins, coinsVersion, orders }
+ *   POST { action: "buy", itemId, requestId }    -> { order, coins, coinsVersion }
+ *
+ * Only for players with is_parent (403 for anyone else):
+ *   POST { action: "parent_orders" }             -> { coinsPerReal, orders, players }
+ *   POST { action: "parent_deliver", orderId }   -> { ok }
+ *   POST { action: "parent_cancel", orderId }    -> { ok }   (returns the coins)
  *
  * The player always comes from the session cookie, never from the request body.
- * Every transaction that touches rounds or coins locks the player row first.
+ * Every transaction that touches rounds, orders or coins locks the player row first.
+ * coinsVersion grows with every coin change, so the page can ignore replies that arrive late.
  */
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -18,6 +26,7 @@ import { hashPassword, verifyPassword } from "../lib/password.js";
 import { redis, hit, clientIp } from "../lib/ratelimit.js";
 import { buildPrompt, generateImage, ImageError } from "../lib/image.js";
 import { getWord, isCorrectAnswer, normalize, pickWord, REPEAT_GAP } from "../lib/words.js";
+import { COINS_PER_REAL, getItem, ITEMS } from "../lib/shop.js";
 
 const POINTS_PER_CORRECT = 10;
 const PENALTY_POINTS     = 5;
@@ -33,8 +42,12 @@ const LOGIN_WINDOW_SECONDS = 15 * 60;
 const LOGINS_PER_USERNAME  = 10;
 const LOGINS_PER_IP        = 30;
 
+const SIGNUP_WINDOW_SECONDS = 24 * 60 * 60;
+const SIGNUPS_PER_IP        = 5;
+
 const USERNAME_RE = /^\S{3,15}$/u;
 const UUID_RE     = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const ORDER_ID_RE = /^\d{1,18}$/;
 
 /** An expected failure: its message (in Portuguese) is shown to the player. */
 class GameError extends Error {
@@ -71,11 +84,24 @@ async function createSession(db, playerId) {
   return token;
 }
 
+/**
+ * Every coin change adds a ledger row while the player row is locked, so the newest row's id
+ * works as a version number for that player's coins.
+ */
+const COINS_VERSION = "(SELECT COALESCE(max(l.id), 0) FROM coin_ledger l WHERE l.player_id = p.id)::float8 AS version";
+
+/** Inside a transaction, call it after locking the player row (and after any change). */
+async function readCoins(db, playerId) {
+  const { rows: [{ coins, version }] } = await db.query(
+    `SELECT p.coins, ${COINS_VERSION} FROM players p WHERE p.id = $1`, [playerId]);
+  return { coins, coinsVersion: version };
+}
+
 async function findPlayer(req) {
   const token = readCookie(req, SESSION_COOKIE);
   if (!token) return null;
   const { rows } = await query(
-    `SELECT p.id, p.display_name, p.coins FROM sessions s JOIN players p ON p.id = s.player_id
+    `SELECT p.id, p.display_name, p.coins, p.is_parent, ${COINS_VERSION} FROM sessions s JOIN players p ON p.id = s.player_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)]
   );
@@ -88,7 +114,13 @@ async function requirePlayer(req) {
   return player;
 }
 
-const publicPlayer = (p) => ({ name: p.display_name, coins: p.coins });
+async function requireParent(req) {
+  const player = await requirePlayer(req);
+  if (!player.is_parent) throw new GameError(403, "not_parent", "Esta página é só para os pais.");
+  return player;
+}
+
+const publicPlayer = (p) => ({ name: p.display_name, coins: p.coins, coinsVersion: p.version ?? 0 });
 
 // ── Coins from the old game (Redis score:<userId>) ─────────────
 
@@ -131,11 +163,17 @@ async function signup(req, res, body) {
     throw new GameError(400, "bad_password", "A senha precisa ter pelo menos 6 letras ou números.");
   }
 
-  const passHash = await hashPassword(password);
+  // Counted before creating, so parallel requests can't slip through. Failures are given back below.
+  const ipKey = `limit:signup:ip:${clientIp(req)}`;
+  if (!(await hit(ipKey, SIGNUPS_PER_IP, SIGNUP_WINDOW_SECONDS))) {
+    throw new GameError(429, "too_many_signups", "Muitos perfis novos por hoje. Tente de novo amanhã.");
+  }
+
   const oldKey = body.importCoins === true ? oldScoreKey(req) : null;
   let taken = 0; // coins removed from Redis, to be put back if the transaction fails
 
   try {
+    const passHash = await hashPassword(password);
     const { player, token } = await withTransaction(async (db) => {
       const inserted = await db.query(
         "INSERT INTO players (username, pass_hash, display_name) VALUES ($1, $2, $3) RETURNING id, display_name, coins",
@@ -148,7 +186,8 @@ async function signup(req, res, body) {
         if (taken) {
           await db.query("UPDATE players SET coins = $2 WHERE id = $1", [player.id, taken]);
           await db.query("INSERT INTO coin_ledger (player_id, delta, reason) VALUES ($1, $2, 'import')", [player.id, taken]);
-          player.coins = taken;
+          const now = await readCoins(db, player.id);
+          Object.assign(player, { coins: now.coins, version: now.coinsVersion });
         }
       }
       return { player, token: await createSession(db, player.id) };
@@ -157,6 +196,7 @@ async function signup(req, res, body) {
     setSessionCookie(res, token, SESSION_DAYS * 86400);
     return { player: publicPlayer(player) };
   } catch (err) {
+    await redis().decr(ipKey).catch((e) => console.error("[api/game] signup limit:", e.message));
     if (taken) {
       await redis().incrby(oldKey, taken).catch((e) =>
         console.error(`[api/game] could not restore ${taken} coins to ${oldKey}:`, e.message));
@@ -183,7 +223,8 @@ async function login(req, res, body) {
   }
 
   const { rows } = await query(
-    "SELECT id, pass_hash, display_name, coins FROM players WHERE lower(username) = lower($1)",
+    `SELECT p.id, p.pass_hash, p.display_name, p.coins, ${COINS_VERSION} FROM players p
+      WHERE lower(p.username) = lower($1)`,
     [username]
   );
   const player = rows[0];
@@ -302,7 +343,7 @@ async function answer(req, res, body) {
 
     // Already finished (a repeated request): report the result again, change nothing.
     if (current.status !== "open") {
-      return { result: current.status === "won" ? "correct" : "lost", attemptsLeft: 0, coins, word: word.pt };
+      return { result: current.status === "won" ? "correct" : "lost", attemptsLeft: 0, ...(await readCoins(db, player.id)), word: word.pt };
     }
 
     const attempts = current.attempts + 1;
@@ -310,7 +351,7 @@ async function answer(req, res, body) {
 
     if (!won && attempts < MAX_ATTEMPTS) {
       await db.query("UPDATE rounds SET attempts = $2 WHERE id = $1", [roundId, attempts]);
-      return { result: "wrong", attemptsLeft: MAX_ATTEMPTS - attempts, coins };
+      return { result: "wrong", attemptsLeft: MAX_ATTEMPTS - attempts, ...(await readCoins(db, player.id)) };
     }
 
     const delta = won ? POINTS_PER_CORRECT : -Math.min(PENALTY_POINTS, coins);
@@ -323,13 +364,127 @@ async function answer(req, res, body) {
       [player.id, delta, won ? "correct" : "miss", roundId]
     );
     await db.query("UPDATE players SET coins = coins + $2 WHERE id = $1", [player.id, delta]);
-    return { result: won ? "correct" : "lost", attemptsLeft: 0, coins: coins + delta, word: word.pt };
+    return { result: won ? "correct" : "lost", attemptsLeft: 0, ...(await readCoins(db, player.id)), word: word.pt };
+  });
+}
+
+// ── Shop (Lojinha) ─────────────────────────────────────────────
+
+const publicOrder = (o) => ({
+  id: o.id, itemId: o.item_id, name: o.item_name, price: o.price,
+  status: o.status, createdAt: o.created_at, resolvedAt: o.resolved_at,
+});
+
+async function shop(req) {
+  const player = await requirePlayer(req);
+  // One statement = one snapshot: the coins and the orders always belong together
+  const { rows: [{ coins, version, orders }] } = await query(
+    `SELECT p.coins, ${COINS_VERSION},
+            COALESCE((SELECT json_agg(o ORDER BY o.id DESC) FROM orders o WHERE o.player_id = p.id), '[]') AS orders
+       FROM players p WHERE p.id = $1`,
+    [player.id]
+  );
+  return {
+    items: ITEMS, coinsPerReal: COINS_PER_REAL, coins, coinsVersion: version,
+    orders: orders.map((o) => publicOrder({ ...o, id: String(o.id) })),
+  };
+}
+
+async function buy(req, res, body) {
+  const player = await requirePlayer(req);
+  const requestId = String(body.requestId ?? "");
+  if (!UUID_RE.test(requestId)) throw new GameError(400, "bad_request_id", "Algo deu errado. Tente de novo.");
+
+  try {
+    return await withTransaction(async (db) => {
+      const { rows: [{ coins }] } = await db.query("SELECT coins FROM players WHERE id = $1 FOR UPDATE", [player.id]);
+
+      // A retry of a purchase that already happened: report it again, change nothing.
+      const { rows: [existing] } = await db.query(
+        "SELECT * FROM orders WHERE request_id = $1 AND player_id = $2", [requestId, player.id]);
+      if (existing) return { order: publicOrder(existing), ...(await readCoins(db, player.id)) };
+
+      const item = getItem(body.itemId); // the price comes from here, never from the request
+      if (!item) throw new GameError(404, "no_item", "Esse mimo não existe na Lojinha.");
+      if (coins < item.price) {
+        throw new GameError(409, "not_enough_coins", `Ainda faltam ${item.price - coins} moedas para esse mimo.`);
+      }
+
+      const { rows: [order] } = await db.query(
+        "INSERT INTO orders (player_id, item_id, item_name, price, request_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+        [player.id, item.id, item.name, item.price, requestId]
+      );
+      await db.query(
+        "INSERT INTO coin_ledger (player_id, delta, reason, order_id) VALUES ($1, $2, 'purchase', $3)",
+        [player.id, -item.price, order.id]
+      );
+      await db.query("UPDATE players SET coins = coins - $2 WHERE id = $1", [player.id, item.price]);
+      return { order: publicOrder(order), ...(await readCoins(db, player.id)) };
+    });
+  } catch (err) {
+    // The requestId belongs to another player's order
+    if (err.code === "23505") throw new GameError(409, "bad_request_id", "Algo deu errado. Tente de novo.");
+    throw err;
+  }
+}
+
+// ── Parent page ────────────────────────────────────────────────
+
+async function parentOrders(req) {
+  await requireParent(req);
+  const [orders, players] = await Promise.all([
+    query(`SELECT o.*, p.display_name FROM orders o JOIN players p ON p.id = o.player_id
+            ORDER BY COALESCE(o.resolved_at, o.created_at) DESC, o.id DESC`),
+    query(`SELECT p.display_name AS name, p.username, p.coins,
+                  COALESCE((SELECT sum(o.price) FROM orders o
+                             WHERE o.player_id = p.id AND o.status = 'delivered'), 0)::int AS delivered
+             FROM players p ORDER BY p.id`),
+  ]);
+  return {
+    coinsPerReal: COINS_PER_REAL,
+    orders: orders.rows.map((o) => ({ ...publicOrder(o), player: o.display_name })),
+    players: players.rows,
+  };
+}
+
+/** Deliver or cancel a pending order. Lock order: the player row, then the order. */
+async function resolveOrder(req, body, status) {
+  await requireParent(req);
+  const orderId = String(body.orderId ?? "");
+  const notFound = () => new GameError(404, "no_order", "Esse pedido não existe.");
+  if (!ORDER_ID_RE.test(orderId)) throw notFound();
+
+  return withTransaction(async (db) => {
+    // An order never changes owner, so this first read needs no lock
+    const { rows: [owner] } = await db.query("SELECT player_id FROM orders WHERE id = $1", [orderId]);
+    if (!owner) throw notFound();
+    await db.query("SELECT 1 FROM players WHERE id = $1 FOR UPDATE", [owner.player_id]);
+    const { rows: [order] } = await db.query("SELECT price, status FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
+    if (order.status !== "pending") {
+      throw new GameError(409, "already_resolved",
+        order.status === "delivered" ? "Esse mimo já foi entregue." : "Esse pedido já foi cancelado.");
+    }
+
+    await db.query("UPDATE orders SET status = $2, resolved_at = now() WHERE id = $1", [orderId, status]);
+    if (status === "cancelled") {
+      await db.query(
+        "INSERT INTO coin_ledger (player_id, delta, reason, order_id) VALUES ($1, $2, 'refund', $3)",
+        [owner.player_id, order.price, orderId]
+      );
+      await db.query("UPDATE players SET coins = coins + $2 WHERE id = $1", [owner.player_id, order.price]);
+    }
+    return { ok: true };
   });
 }
 
 // ── Handler ────────────────────────────────────────────────────
 
-const ACTIONS = { me, signup, login, logout, round, answer };
+const ACTIONS = {
+  me, signup, login, logout, round, answer, shop, buy,
+  parent_orders : parentOrders,
+  parent_deliver: (req, res, body) => resolveOrder(req, body, "delivered"),
+  parent_cancel : (req, res, body) => resolveOrder(req, body, "cancelled"),
+};
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");

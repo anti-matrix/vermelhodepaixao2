@@ -53,6 +53,24 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS coin_ledger_player ON coin_ledger (player_id)`,
   // Imports have no round_id, so UNIQUE (round_id, reason) doesn't cover them.
   `CREATE UNIQUE INDEX IF NOT EXISTS coin_ledger_one_import ON coin_ledger (player_id) WHERE reason = 'import'`,
+
+  // Lojinha: treats bought with coins, handed over in person
+  `ALTER TABLE players ADD COLUMN IF NOT EXISTS is_parent BOOLEAN NOT NULL DEFAULT false`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+     player_id   BIGINT NOT NULL REFERENCES players(id),
+     item_id     TEXT NOT NULL,
+     item_name   TEXT NOT NULL,
+     price       INTEGER NOT NULL CHECK (price > 0),
+     request_id  UUID NOT NULL UNIQUE,
+     status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'cancelled')),
+     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+     resolved_at TIMESTAMPTZ
+   )`,
+  `CREATE INDEX IF NOT EXISTS orders_player_created ON orders (player_id, created_at DESC)`,
+  `ALTER TABLE coin_ledger ADD COLUMN IF NOT EXISTS order_id BIGINT REFERENCES orders(id)`,
+  // One purchase and at most one refund per order
+  `CREATE UNIQUE INDEX IF NOT EXISTS coin_ledger_order_reason ON coin_ledger (order_id, reason)`,
 ];
 
 try {
