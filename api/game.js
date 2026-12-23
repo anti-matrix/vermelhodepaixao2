@@ -304,9 +304,13 @@ async function round(req) {
   try {
     for (;;) {
       try {
-        const image = await generateImage(buildPrompt(reserved.word.prompt, reserved.style, "seeandtype"), "api/game");
+        const fullPrompt = buildPrompt(reserved.word.prompt, reserved.style, "seeandtype");
+        const image = await generateImage(fullPrompt, "api/game");
         await openRound(player.id, reserved);
-        return { roundId: reserved.id, image }; // nothing here may hint at the word
+        // TEMPORARY, for testing: debug shows the answer in the browser console of every player.
+        // Remove it (or send it only if player.is_parent) when testing ends: coins buy real treats.
+        const debug = { word: reserved.word, style: reserved.style, fullPrompt };
+        return { roundId: reserved.id, image, debug };
       } catch (err) {
         if (!(err instanceof ImageError) || !err.promptRejected || rejected.length + 1 >= MAX_WORD_TRIES) throw err;
         // Same history rules, but skip the words whose prompts were just refused

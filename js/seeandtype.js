@@ -310,14 +310,16 @@ function requestRound() {
     request.promise = (async () => {
         for (let attempt = 0; id === playId; attempt++) {
             try {
-                const { roundId, image } = await api("round");
+                const started = performance.now();
+                const { roundId, image, debug } = await api("round");
+                if (debug) debug.ms = Math.round(performance.now() - started);
                 const img = document.createElement("img");
                 img.src = `data:${image.mimeType};base64,${image.base64}`;
                 img.alt = "Imagem para adivinhar";
                 img.className = "reveal";
                 await img.decode().catch(() => {}); // ready to paint at once
                 request.ready = true;
-                return { roundId, img };
+                return { roundId, img, debug };
             } catch (err) {
                 if (err.code === "no_session" || err.code === "daily_limit") throw err;
                 console.warn("[seeandtype] round failed:", err.code);
@@ -330,6 +332,14 @@ function requestRound() {
     })();
     request.promise.catch(() => {}); // handled by nextRound, when the round is needed
     return request;
+}
+
+/** Temporary, for testing. debug: the word object with its answers, and the image prompt. */
+function logRound({ roundId, debug }) {
+    if (!debug) return;
+    const { word, style } = debug;
+    const answers = [word.pt, ...(word.alt || [])].join(" / ");
+    console.info(`[seeandtype] new round: "${answers}" (id ${word.id}, ${word.category}, style ${style})`, { roundId, ...debug });
 }
 
 async function nextRound() {
@@ -367,6 +377,7 @@ async function nextRound() {
     if (!round || id !== playId) return;
 
     currentRoundId = round.roundId;
+    logRound(round);
     imageWrapper.innerHTML = "";
     imageWrapper.appendChild(round.img);
     setFeedback("Que palavra é essa?", "");
